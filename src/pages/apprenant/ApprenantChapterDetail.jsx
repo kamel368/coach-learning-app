@@ -3,7 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import { getChapter } from '../../services/supabase/chapters';
 import { getLessonsWithProgress } from '../../services/supabase/lessons';
-import { ArrowLeft, BookOpen, CheckCircle, Clock, Circle, PlayCircle } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { ArrowLeft, BookOpen, CheckCircle, Clock, Circle, PlayCircle, Target } from 'lucide-react';
 
 export default function ApprenantChapterDetail() {
   const { programId, chapterId } = useParams();
@@ -12,13 +13,36 @@ export default function ApprenantChapterDetail() {
 
   const [chapter, setChapter] = useState(null);
   const [lessons, setLessons] = useState([]);
+  const [exercises, setExercises] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (user && chapterId) {
       loadChapterData();
+      loadExercises();
     }
   }, [user, chapterId]);
+
+  const loadExercises = async () => {
+    try {
+      console.log('📚 Chargement exercices du chapitre:', chapterId);
+
+      const { data, error } = await supabase
+        .from('exercises')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .eq('hidden', false)
+        .order('order', { ascending: true });
+
+      if (error) throw error;
+      
+      console.log('✅ Exercices chargés:', data?.length || 0);
+      setExercises(data || []);
+    } catch (error) {
+      console.error('❌ Erreur chargement exercices:', error);
+      setExercises([]);
+    }
+  };
 
   const loadChapterData = async () => {
     try {
@@ -430,6 +454,108 @@ export default function ApprenantChapterDetail() {
           </div>
         )}
       </div>
+
+      {/* SECTION EXERCICES */}
+      {exercises.length > 0 && (
+        <div style={{ marginTop: 40 }}>
+          <h2 style={{ 
+            fontSize: 20, 
+            fontWeight: 700, 
+            marginBottom: 16,
+            color: '#1a1a1a'
+          }}>
+            🎯 Exercices ({exercises.length})
+          </h2>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {exercises.map((exercise) => (
+              <div
+                key={exercise.id}
+                onClick={() => navigate(`/apprenant/exercise/${exercise.id}`)}
+                style={{
+                  padding: 24,
+                  background: 'white',
+                  border: '2px solid #e5e7eb',
+                  borderRadius: 12,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 16,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = '#fbbf24';
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(251, 191, 36, 0.25)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = '#e5e7eb';
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
+                }}
+              >
+                {/* Icône */}
+                <div style={{
+                  width: 56,
+                  height: 56,
+                  background: '#fef3c7',
+                  border: '2px solid #fbbf24',
+                  borderRadius: 12,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}>
+                  <Target size={28} color="#d97706" strokeWidth={2.5} />
+                </div>
+
+                {/* Contenu */}
+                <div style={{ flex: 1 }}>
+                  <div style={{ 
+                    fontSize: 18, 
+                    fontWeight: 600, 
+                    color: '#1a1a1a',
+                    marginBottom: 8
+                  }}>
+                    {exercise.title}
+                  </div>
+                  
+                  {/* Badge type */}
+                  <div style={{
+                    display: 'inline-block',
+                    padding: '4px 12px',
+                    background: '#fef3c7',
+                    border: '1px solid #fbbf24',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: '#d97706'
+                  }}>
+                    {exercise.exercise_type === 'flashcard' ? 'Flashcard' :
+                     exercise.exercise_type === 'true_false' ? 'Vrai/Faux' :
+                     exercise.exercise_type === 'qcm' ? 'QCM' :
+                     exercise.exercise_type === 'qcm_selective' ? 'QCM Sélectif' :
+                     exercise.exercise_type === 'reorder' ? 'Réorganiser' :
+                     exercise.exercise_type === 'drag_drop' ? 'Glisser-Déposer' :
+                     exercise.exercise_type === 'match_pairs' ? 'Paires' :
+                     'Exercice'}
+                  </div>
+                </div>
+
+                {/* Flèche */}
+                <div style={{ 
+                  fontSize: 24, 
+                  color: '#9ca3af',
+                  flexShrink: 0
+                }}>
+                  →
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

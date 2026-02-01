@@ -63,6 +63,7 @@ import ApprenantDashboard from './pages/apprenant/ApprenantDashboard';
 import ApprenantProgramDetail from './pages/apprenant/ApprenantProgramDetail';
 import ApprenantChapterDetail from './pages/apprenant/ApprenantChapterDetail';
 import ApprenantLessonViewer from './pages/apprenant/ApprenantLessonViewer';
+import ApprenantExerciseView from './pages/apprenant/ApprenantExerciseView';
 import ApprenantExercises from './pages/apprenant/ApprenantExercises';
 import ApprenantExercisesResults from './pages/apprenant/ApprenantExercisesResults';
 import ApprenantChapterEvaluation from './pages/apprenant/ApprenantChapterEvaluation';
@@ -380,6 +381,13 @@ function AppContent() {
             <Route path="programs/:programId/chapters/:chapterId/lessons/:lessonId" element={
               <ProtectedRoute>
                 <ApprenantLessonViewer />
+              </ProtectedRoute>
+            } />
+            
+            {/* ✅ Vue exercice apprenant */}
+            <Route path="exercise/:exerciseId" element={
+              <ProtectedRoute>
+                <ApprenantExerciseView />
               </ProtectedRoute>
             } />
             
