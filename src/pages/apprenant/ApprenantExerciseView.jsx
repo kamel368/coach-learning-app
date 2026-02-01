@@ -149,32 +149,14 @@ export default function ApprenantExerciseView() {
         if (allCorrect) correct++;
       }
       
-      // Glisser-Déposer
+      // Glisser-Déposer (temporaire - exclu du score)
       else if (block.type === 'drag_drop') {
-        const items = block.items || block.content?.items || [];
-        let allCorrect = true;
-        
-        items.forEach((item, itemIndex) => {
-          const userZone = answers[`${index}_item_${itemIndex}`];
-          const correctZone = (block.correctAssociations?.[itemIndex] || block.content?.correctAssociations?.[itemIndex])?.toString() || '';
-          if (userZone !== correctZone) allCorrect = false;
-        });
-        
-        if (allCorrect) correct++;
+        total--; // Ne pas compter dans le score pour l'instant
       }
       
-      // Paires
+      // Paires (temporaire - exclu du score)
       else if (block.type === 'match_pairs') {
-        const leftItems = block.leftItems || block.content?.leftItems || [];
-        let allCorrect = true;
-        
-        leftItems.forEach((item, leftIndex) => {
-          const userPair = answers[`${index}_pair_${leftIndex}`];
-          const correctPair = (block.correctPairs?.[leftIndex] || block.content?.correctPairs?.[leftIndex])?.toString() || '';
-          if (userPair !== correctPair) allCorrect = false;
-        });
-        
-        if (allCorrect) correct++;
+        total--; // Ne pas compter dans le score pour l'instant
       }
     });
 
@@ -698,140 +680,40 @@ export default function ApprenantExerciseView() {
                 </div>
               )}
 
-              {/* TYPE 6 : GLISSER-DÉPOSER (association zones) */}
+              {/* TYPE 6 : GLISSER-DÉPOSER (temporaire) */}
               {block.type === 'drag_drop' && (
-                <div>
-                  <div style={{ fontSize: 16, color: '#374151', marginBottom: 16, lineHeight: 1.6 }}>
-                    {block.instruction || block.content?.instruction || 'Associez les éléments aux bonnes zones'}
+                <div style={{
+                  padding: 32,
+                  background: '#fef3c7',
+                  border: '2px solid #fbbf24',
+                  borderRadius: 12,
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: 40, marginBottom: 16 }}>🚧</div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: '#d97706', marginBottom: 8 }}>
+                    Exercice Glisser-Déposer
                   </div>
-                  
-                  {/* Zones de dépôt */}
-                  <div style={{ marginBottom: 20 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: '#6b7280', marginBottom: 12 }}>
-                      Zones de dépôt :
-                    </div>
-                    {(block.zones || block.content?.zones || []).map((zone, zoneIndex) => (
-                      <div
-                        key={zoneIndex}
-                        style={{
-                          padding: 16,
-                          background: '#eff6ff',
-                          border: '2px solid #3b82f6',
-                          borderRadius: 8,
-                          marginBottom: 8
-                        }}
-                      >
-                        <div style={{ fontSize: 15, fontWeight: 600, color: '#1e40af' }}>
-                          {zone.name || zone || `Zone ${zoneIndex + 1}`}
-                        </div>
-                      </div>
-                    ))}
+                  <div style={{ fontSize: 14, color: '#92400e' }}>
+                    Ce type d'exercice sera disponible prochainement
                   </div>
-
-                  {/* Éléments à associer */}
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#6b7280', marginBottom: 12 }}>
-                    Éléments à placer :
-                  </div>
-                  {(block.items || block.content?.items || []).map((item, itemIndex) => (
-                    <div
-                      key={itemIndex}
-                      style={{
-                        padding: '12px 16px',
-                        background: '#f9fafb',
-                        border: '2px solid #e5e7eb',
-                        borderRadius: 8,
-                        marginBottom: 8,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12
-                      }}
-                    >
-                      <div style={{ flex: 1, fontSize: 15, color: '#374151' }}>
-                        {item.text || item}
-                      </div>
-                      <select
-                        value={answers[`block_${index}_item_${itemIndex}`] || ''}
-                        onChange={(e) => !submitted && handleAnswerChange(`${index}_item_${itemIndex}`, e.target.value)}
-                        disabled={submitted}
-                        style={{
-                          padding: '8px 12px',
-                          border: '2px solid #e5e7eb',
-                          borderRadius: 6,
-                          fontSize: 14,
-                          minWidth: 150
-                        }}
-                      >
-                        <option value="">Choisir une zone...</option>
-                        {(block.zones || block.content?.zones || []).map((zone, zoneIndex) => (
-                          <option key={zoneIndex} value={zoneIndex}>
-                            {zone.name || zone || `Zone ${zoneIndex + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ))}
                 </div>
               )}
 
-              {/* TYPE 7 : PAIRES (relier) */}
+              {/* TYPE 7 : PAIRES (temporaire) */}
               {block.type === 'match_pairs' && (
-                <div>
-                  <div style={{ fontSize: 16, color: '#374151', marginBottom: 16, lineHeight: 1.6 }}>
-                    {block.instruction || block.content?.instruction || 'Reliez les paires correspondantes'}
+                <div style={{
+                  padding: 32,
+                  background: '#fef3c7',
+                  border: '2px solid #fbbf24',
+                  borderRadius: 12,
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: 40, marginBottom: 16 }}>🚧</div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: '#d97706', marginBottom: 8 }}>
+                    Exercice Paires
                   </div>
-
-                  {/* Liste gauche (fixe) */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {(block.leftItems || block.content?.leftItems || []).map((leftItem, leftIndex) => (
-                      <div
-                        key={leftIndex}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 12
-                        }}
-                      >
-                        {/* Élément gauche */}
-                        <div style={{
-                          flex: 1,
-                          padding: '12px 16px',
-                          background: '#eff6ff',
-                          border: '2px solid #3b82f6',
-                          borderRadius: 8,
-                          fontSize: 15,
-                          color: '#1e40af',
-                          fontWeight: 500
-                        }}>
-                          {leftItem}
-                        </div>
-
-                        {/* Sélecteur */}
-                        <div style={{ fontSize: 20, color: '#9ca3af', flexShrink: 0 }}>↔</div>
-
-                        {/* Élément droit (sélection) */}
-                        <select
-                          value={answers[`block_${index}_pair_${leftIndex}`] || ''}
-                          onChange={(e) => !submitted && handleAnswerChange(`${index}_pair_${leftIndex}`, e.target.value)}
-                          disabled={submitted}
-                          style={{
-                            flex: 1,
-                            padding: '12px 16px',
-                            background: 'white',
-                            border: '2px solid #e5e7eb',
-                            borderRadius: 8,
-                            fontSize: 15,
-                            color: '#374151'
-                          }}
-                        >
-                          <option value="">Choisir...</option>
-                          {(block.rightItems || block.content?.rightItems || []).map((rightItem, rightIndex) => (
-                            <option key={rightIndex} value={rightIndex}>
-                              {rightItem}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
+                  <div style={{ fontSize: 14, color: '#92400e' }}>
+                    Ce type d'exercice sera disponible prochainement
                   </div>
                 </div>
               )}
