@@ -23,6 +23,12 @@ import { getPrograms } from '../services/supabase/programs';
 import { getChaptersByProgram, createChapter, updateChapter, deleteChapter, reorderChapters } from '../services/supabase/chapters';
 import { getLessonsByChapter, createLesson, deleteLesson, reorderLessons, getLesson } from '../services/supabase/lessons';
 import { createExercise, deleteExercise } from '../services/supabase/exercises';
+import { 
+  getEvaluations, 
+  createEvaluation,
+  updateEvaluation,
+  deleteEvaluation 
+} from '../services/supabase/evaluations';
 import ChapterModal from '../components/ChapterModal';
 
 export default function AdminProgramDetail() {
@@ -52,6 +58,11 @@ export default function AdminProgramDetail() {
   // États modal
   const [isChapterModalOpen, setIsChapterModalOpen] = useState(false);
   const [editingChapter, setEditingChapter] = useState(null);
+
+  // États évaluation
+  const [evaluation, setEvaluation] = useState(null);
+  const [loadingEvaluation, setLoadingEvaluation] = useState(false);
+  const [showEvaluationSettings, setShowEvaluationSettings] = useState(false);
 
   // État pour l'expansion des leçons
 
@@ -87,12 +98,12 @@ export default function AdminProgramDetail() {
       }
     } else {
       // Mode Firebase (code existant)
-      if (!programId || !organizationId) return; // Attendre programId et organizationId
+    if (!programId || !organizationId) return; // Attendre programId et organizationId
       load();
     }
   }, [programId, organizationId, supabaseOrgId, useSupabase]);
-
-  const load = async () => {
+    
+    const load = async () => {
       try {
         setLoading(true);
 
@@ -176,13 +187,13 @@ export default function AdminProgramDetail() {
             .map((d) => ({ id: d.id, ...d.data() }))
             .filter((a) => a.programId === programId)
         );
-    } catch (err) {
-      console.error(err);
-      setError("Erreur lors du chargement du programme.");
-    } finally {
-      setLoading(false);
-    }
-  };
+      } catch (err) {
+        console.error(err);
+        setError("Erreur lors du chargement du programme.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
   const loadSupabaseData = async () => {
     if (!supabaseOrgId || !programId) return;
@@ -266,6 +277,23 @@ export default function AdminProgramDetail() {
         console.log('✅ Chapitres avec leçons et exercices chargés:', chaptersWithExercises);
       }
 
+      // Charger l'évaluation du programme
+      const loadEvaluation = async () => {
+        try {
+          setLoadingEvaluation(true);
+          const evals = await getEvaluations(programId, supabaseOrgId);
+          setEvaluation(evals?.[0] || null); // Une seule évaluation par programme
+          console.log('✅ Évaluation:', evals?.[0] ? 'Active' : 'Inactive');
+        } catch (error) {
+          console.error('❌ Erreur chargement évaluation:', error);
+          setEvaluation(null);
+        } finally {
+          setLoadingEvaluation(false);
+        }
+      };
+
+      await loadEvaluation();
+
       setLoading(false);
     } catch (error) {
       console.error('Erreur:', error);
@@ -336,6 +364,62 @@ export default function AdminProgramDetail() {
     } catch (error) {
       console.error('❌ Erreur création exercice:', error);
       alert('Erreur lors de la création de l\'exercice');
+    }
+  };
+
+  // FONCTIONS ÉVALUATION
+
+  // Activer l'évaluation
+  const handleActivateEvaluation = async () => {
+    try {
+      console.log('🎯 Activation évaluation...');
+      
+      const newEvaluation = await createEvaluation({
+        program_id: programId,
+        title: 'Évaluation finale',
+        description: 'Test de validation des acquis du programme complet',
+        is_active: true,
+        include_all_exercises: true,  // ← Compiler tous les exercices
+        passing_score: 70,
+        time_limit_minutes: 60
+      }, supabaseOrgId);
+
+      console.log('✅ Évaluation activée:', newEvaluation.id);
+      loadSupabaseData(); // Recharger
+      
+    } catch (error) {
+      console.error('❌ Erreur activation évaluation:', error);
+      alert('Erreur lors de l\'activation de l\'évaluation');
+    }
+  };
+
+  // Désactiver l'évaluation
+  const handleDeactivateEvaluation = async () => {
+    if (!window.confirm('Désactiver l\'évaluation finale ?')) return;
+    
+    try {
+      console.log('🎯 Désactivation évaluation...');
+      
+      await deleteEvaluation(evaluation.id, supabaseOrgId);
+      
+      console.log('✅ Évaluation désactivée');
+      loadSupabaseData(); // Recharger
+      
+    } catch (error) {
+      console.error('❌ Erreur désactivation:', error);
+      alert('Erreur lors de la désactivation');
+    }
+  };
+
+  // Mettre à jour les paramètres
+  const handleUpdateEvaluationSettings = async (settings) => {
+    try {
+      await updateEvaluation(evaluation.id, settings, supabaseOrgId);
+      console.log('✅ Paramètres mis à jour');
+      loadSupabaseData();
+    } catch (error) {
+      console.error('❌ Erreur mise à jour:', error);
+      alert('Erreur lors de la mise à jour');
     }
   };
 
@@ -848,19 +932,19 @@ export default function AdminProgramDetail() {
         await loadSupabaseData();
       } else {
         // Mode Firebase
-        const ref = organizationId
-          ? doc(db, "organizations", organizationId, "programs", program.id, "chapitres", chapterId)
-          : doc(db, "programs", program.id, "chapitres", chapterId);
-        
-        await deleteDoc(ref);
-        
-        setChapters((prev) => prev.filter((c) => c.id !== chapterId));
-        setLessonsByChapter((prev) => {
-          const copy = { ...prev };
-          delete copy[chapterId];
-          return copy;
-        });
-        
+      const ref = organizationId
+        ? doc(db, "organizations", organizationId, "programs", program.id, "chapitres", chapterId)
+        : doc(db, "programs", program.id, "chapitres", chapterId);
+      
+      await deleteDoc(ref);
+      
+      setChapters((prev) => prev.filter((c) => c.id !== chapterId));
+      setLessonsByChapter((prev) => {
+        const copy = { ...prev };
+        delete copy[chapterId];
+        return copy;
+      });
+      
         console.log('✅ Chapitre supprimé (Firebase)');
       }
     } catch (err) {
@@ -1348,11 +1432,11 @@ export default function AdminProgramDetail() {
           style={{
             display: "flex",
             alignItems: "center",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        {/* Sélecteur Catégorie avec bouton créer */}
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          {/* Sélecteur Catégorie avec bouton créer */}
           <div
             style={{
               display: "flex",
@@ -1426,8 +1510,8 @@ export default function AdminProgramDetail() {
               </button>
             </div>
           </div>
-        </div>
-      </div>
+            </div>
+          </div>
 
       {/* Bouton ajouter chapitre */}
       <div style={{ marginBottom: 16 }}>
@@ -1474,7 +1558,38 @@ export default function AdminProgramDetail() {
             Ajouter un chapitre
           </button>
         )}
-      </div>
+
+        {/* Toggle Évaluation - SUPABASE UNIQUEMENT */}
+        {useSupabase && (
+          <button
+            onClick={() => evaluation ? setShowEvaluationSettings(!showEvaluationSettings) : handleActivateEvaluation()}
+              style={{
+              padding: '8px 16px',
+              background: evaluation ? '#d1fae5' : '#f3f4f6',
+              border: '2px solid',
+              borderColor: evaluation ? '#10b981' : '#d1d5db',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontSize: 14,
+              fontWeight: 600,
+              color: evaluation ? '#047857' : '#6b7280',
+              transition: 'all 0.2s',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'scale(1.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
+            disabled={loadingEvaluation}
+          >
+            {evaluation ? '✓ Évaluation: ON' : '+ Évaluation: OFF'}
+          </button>
+        )}
+          </div>
 
       {/* Liste des chapitres avec drag & drop - SUPABASE */}
       {useSupabase && chapters && chapters.length > 0 && (
@@ -1492,7 +1607,7 @@ export default function AdminProgramDetail() {
             .map((chapter) => (
               <div
                 key={chapter.id}
-                style={{
+            style={{
                   padding: 20,
                   background: 'white',
                   border: '2px solid #e5e7eb',
@@ -1514,7 +1629,7 @@ export default function AdminProgramDetail() {
                     alignItems: 'center'
                   }}>
                     ⋮⋮
-                  </div>
+        </div>
                   
                   {/* Icône chapitre */}
                   <div style={{
@@ -1528,8 +1643,8 @@ export default function AdminProgramDetail() {
                     fontSize: 24
                   }}>
                     📚
-                  </div>
-                  
+      </div>
+
                   {/* Titre + compteur */}
                   <div style={{
                     flex: 1,
@@ -1551,12 +1666,12 @@ export default function AdminProgramDetail() {
                   </div>
                   
                   {/* Flèche accordéon */}
-                  <button
+        <button
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleChapterExpanded(chapter.id);
                     }}
-                    style={{
+          style={{
                       background: 'none',
                       border: 'none',
                       cursor: 'pointer',
@@ -1580,7 +1695,7 @@ export default function AdminProgramDetail() {
                       border: '2px solid #10b981',
                       borderRadius: 8,
                       cursor: 'pointer',
-                      fontSize: 14,
+            fontSize: 14,
                       fontWeight: 600,
                       color: '#047857',
                       display: 'flex',
@@ -1589,21 +1704,21 @@ export default function AdminProgramDetail() {
                     }}
                   >
                     👁️ EN LIGNE
-                  </button>
+        </button>
                   
                   {/* Bouton Leçon + */}
-                  <button 
+        <button
                     onClick={(e) => {
                       e.stopPropagation();
                       handleCreateLesson(chapter.id);
                     }}
-                    style={{
+          style={{
                       padding: '8px 16px',
                       background: '#eff6ff',
                       border: '2px solid #3b82f6',
                       borderRadius: 8,
                       cursor: 'pointer',
-                      fontSize: 14,
+            fontSize: 14,
                       fontWeight: 600,
                       color: '#3b82f6',
                       display: 'flex',
@@ -1613,22 +1728,22 @@ export default function AdminProgramDetail() {
                     title="Créer une nouvelle leçon"
                   >
                     📖 Leçon +
-                  </button>
-                  
+        </button>
+
                   {/* Bouton Exercices */}
-                  <button 
+            <button
                     onClick={(e) => {
                       e.stopPropagation();
                       handleCreateExercise(chapter.id);
                     }}
-                    style={{
+              style={{
                       padding: '8px 16px',
                       background: '#fef3c7',
                       border: '2px solid #f59e0b',
                       borderRadius: 8,
                       cursor: 'pointer',
-                      fontSize: 14,
-                      fontWeight: 600,
+                fontSize: 14,
+                fontWeight: 600,
                       color: '#d97706',
                       display: 'flex',
                       alignItems: 'center',
@@ -1714,9 +1829,9 @@ export default function AdminProgramDetail() {
                     title="Supprimer le chapitre"
                   >
                     <Trash2 size={18} color="#ef4444" strokeWidth={2} />
-                  </button>
-                </div>
-                
+            </button>
+          </div>
+
                 {/* LISTE DES LEÇONS (avec drag & drop) */}
                 {expandedChapters.has(chapter.id) && chapter.lessons && chapter.lessons.length > 0 && (
                   <LessonsList
@@ -1939,17 +2054,315 @@ export default function AdminProgramDetail() {
         </div>
       )}
 
+      {/* SECTION ÉVALUATION FINALE - SUPABASE UNIQUEMENT */}
+      {useSupabase && (
+        <div style={{ marginTop: 40 }}>
+          <div style={{
+            fontSize: 14,
+            fontWeight: 600,
+            color: '#6b7280',
+            marginBottom: 12,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em'
+          }}>
+            📋 ÉVALUATION FINALE
+          </div>
+
+          {evaluation ? (
+            // Évaluation active
+            <div>
+              {/* Carte principale */}
+              <div style={{
+                padding: 24,
+                background: 'white',
+                border: '2px solid #10b981',
+                borderRadius: 12,
+                marginBottom: 16
+              }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+                  {/* Icône */}
+                  <div style={{
+                    width: 56,
+                    height: 56,
+                    background: '#d1fae5',
+                    border: '2px solid #10b981',
+                    borderRadius: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 28,
+                    flexShrink: 0
+                  }}>
+                    ✅
+                  </div>
+
+                  {/* Contenu */}
+                  <div style={{ flex: 1 }}>
+                    <div style={{
+                      fontSize: 18,
+                      fontWeight: 700,
+                      color: '#1f2937',
+                      marginBottom: 8
+                    }}>
+                      {evaluation.title}
+                    </div>
+                    
+                    <div style={{
+                      fontSize: 14,
+                      color: '#6b7280',
+                      marginBottom: 16
+                    }}>
+                      {evaluation.description}
+                    </div>
+
+                    {/* Stats */}
+                    <div style={{
+                      display: 'flex',
+                      gap: 20,
+                      fontSize: 14,
+                      color: '#374151'
+                    }}>
+                      <div>
+                        <span style={{ fontWeight: 600 }}>📊 Mode:</span> Tous les exercices
+                      </div>
+                      <div>
+                        <span style={{ fontWeight: 600 }}>🎯 Seuil:</span> {evaluation.passing_score}%
+                      </div>
+                      <div>
+                        <span style={{ fontWeight: 600 }}>⏱️ Temps:</span> {evaluation.time_limit_minutes} min
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bouton toggle paramètres */}
+                  <button
+                    onClick={() => setShowEvaluationSettings(!showEvaluationSettings)}
+                    style={{
+                      padding: '8px 16px',
+                      background: 'white',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: '#6b7280',
+                      transition: 'all 0.2s'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = '#f3f4f6';
+                      e.currentTarget.style.borderColor = '#3b82f6';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'white';
+                      e.currentTarget.style.borderColor = '#e5e7eb';
+                    }}
+                  >
+                    ⚙️ Paramètres
+                  </button>
+                </div>
+              </div>
+
+              {/* Panel paramètres (collapsible) */}
+              {showEvaluationSettings && (
+                <div style={{
+                  padding: 24,
+                  background: '#f9fafb',
+                  border: '2px solid #e5e7eb',
+                  borderRadius: 12
+                }}>
+                  <h3 style={{
+                    fontSize: 16,
+                    fontWeight: 700,
+                    color: '#1f2937',
+                    marginBottom: 20
+                  }}>
+                    Paramètres de l'évaluation
+                  </h3>
+
+                  {/* Seuil de réussite */}
+                  <div style={{ marginBottom: 20 }}>
+                    <label style={{
+                      display: 'block',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: '#374151',
+                      marginBottom: 8
+                    }}>
+                      🎯 Seuil de réussite (%)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      defaultValue={evaluation.passing_score}
+                      onBlur={(e) => {
+                        const value = parseInt(e.target.value);
+                        if (value !== evaluation.passing_score && value >= 0 && value <= 100) {
+                          handleUpdateEvaluationSettings({ passing_score: value });
+                        }
+                      }}
+                      style={{
+                        width: 120,
+                        padding: '10px 16px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: 8,
+                        fontSize: 16
+                      }}
+                    />
+                    <div style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>
+                      Score minimum pour valider l'évaluation
+                    </div>
+                  </div>
+
+                  {/* Temps limite */}
+                  <div style={{ marginBottom: 20 }}>
+                    <label style={{
+                      display: 'block',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: '#374151',
+                      marginBottom: 8
+                    }}>
+                      ⏱️ Temps limite (minutes)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="300"
+                      defaultValue={evaluation.time_limit_minutes}
+                      onBlur={(e) => {
+                        const value = parseInt(e.target.value);
+                        if (value !== evaluation.time_limit_minutes && value >= 1) {
+                          handleUpdateEvaluationSettings({ time_limit_minutes: value });
+                        }
+                      }}
+                      style={{
+                        width: 120,
+                        padding: '10px 16px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: 8,
+                        fontSize: 16
+                      }}
+                    />
+                    <div style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>
+                      Durée maximale pour compléter l'évaluation
+                    </div>
+                  </div>
+
+                  {/* Info compilation */}
+                  <div style={{
+                    padding: 16,
+                    background: '#eff6ff',
+                    border: '2px solid #3b82f6',
+                    borderRadius: 8,
+                    marginBottom: 20
+                  }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: '#1e40af', marginBottom: 8 }}>
+                      ℹ️ Mode de compilation
+                    </div>
+                    <div style={{ fontSize: 14, color: '#1f2937' }}>
+                      L'évaluation compile automatiquement <strong>tous les exercices du programme</strong>.
+                      Les questions sont présentées dans l'ordre des chapitres et exercices.
+                    </div>
+                  </div>
+
+                  {/* Bouton désactiver */}
+                  <button
+                    onClick={handleDeactivateEvaluation}
+                    style={{
+                      padding: '10px 20px',
+                      background: '#fee2e2',
+                      border: '2px solid #ef4444',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: '#dc2626',
+                      transition: 'all 0.2s'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = '#fecaca';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = '#fee2e2';
+                    }}
+                  >
+                    ❌ Désactiver l'évaluation
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            // Aucune évaluation
+            <div style={{
+              padding: 48,
+              background: '#f9fafb',
+              border: '2px dashed #d1d5db',
+              borderRadius: 12,
+              textAlign: 'center'
+            }}>
+              <div style={{ fontSize: 48, marginBottom: 16 }}>📋</div>
+              <div style={{
+                fontSize: 18,
+                fontWeight: 600,
+                color: '#6b7280',
+                marginBottom: 12
+              }}>
+                Aucune évaluation finale
+              </div>
+              <div style={{
+                fontSize: 14,
+                color: '#9ca3af',
+                marginBottom: 24,
+                maxWidth: 400,
+                margin: '0 auto 24px'
+              }}>
+                Activez l'évaluation pour compiler automatiquement tous les exercices du programme en un test final.
+              </div>
+              <button
+                onClick={handleActivateEvaluation}
+                disabled={loadingEvaluation}
+                style={{
+                  padding: '12px 32px',
+                  background: '#3b82f6',
+                  border: 'none',
+                  borderRadius: 8,
+                  cursor: loadingEvaluation ? 'not-allowed' : 'pointer',
+                  fontSize: 16,
+                  fontWeight: 600,
+                  color: 'white',
+                  transition: 'all 0.2s',
+                  opacity: loadingEvaluation ? 0.5 : 1
+                }}
+                onMouseEnter={(e) => {
+                  if (!loadingEvaluation) {
+                    e.currentTarget.style.background = '#2563eb';
+                    e.currentTarget.style.transform = 'scale(1.05)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = '#3b82f6';
+                  e.currentTarget.style.transform = 'scale(1)';
+                }}
+              >
+                {loadingEvaluation ? 'Activation...' : '✓ Activer l\'évaluation finale'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Liste des chapitres avec drag & drop - FIREBASE */}
       {!useSupabase && (
-      <div style={{ 
-        display: "flex", 
-        flexDirection: "column", 
-        gap: 12,
-        maxHeight: 'calc(100vh - 280px)',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        paddingRight: 4
-      }}>
+          <div style={{ 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: 12,
+            maxHeight: 'calc(100vh - 280px)',
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            paddingRight: 4
+          }}>
             {chapters.map((chapter) => {
               const lessons = lessonsByChapter[chapter.id] || [];
               const quizzesForChapter = quizzes.filter(
@@ -2195,7 +2608,7 @@ export default function AdminProgramDetail() {
                               handleCreateLesson(chapter.id);
                             } else {
                               // Mode Firebase: Ancien comportement
-                              handleAddLessonForChapter(chapter.id);
+                            handleAddLessonForChapter(chapter.id);
                             }
                           }}
                           style={{
@@ -2386,91 +2799,91 @@ export default function AdminProgramDetail() {
 
                       {/* Icônes actions - Desktop (Firebase uniquement) */}
                       {!useSupabase && (
-                        <div 
-                          className="desktop-only"
-                          style={{
-                            display: 'flex',
-                            gap: 4,
-                            flexShrink: 0
+                      <div 
+                        className="desktop-only"
+                        style={{
+                          display: 'flex',
+                          gap: 4,
+                          flexShrink: 0
+                        }}
+                      >
+                        {/* Renommer */}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRenameChapter(chapter);
                           }}
+                          style={{
+                            width: 36,
+                            height: 36,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 8,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+                            fontSize: 18
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)';
+                            e.currentTarget.style.borderColor = '#3b82f6';
+                            e.currentTarget.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.1)';
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)';
+                            e.currentTarget.style.borderColor = '#e2e8f0';
+                            e.currentTarget.style.boxShadow = '0 1px 2px rgba(0, 0, 0, 0.05)';
+                            e.currentTarget.style.transform = 'translateY(0)';
+                          }}
+                          title="Renommer le chapitre"
                         >
-                          {/* Renommer */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleRenameChapter(chapter);
-                            }}
-                            style={{
-                              width: 36,
-                              height: 36,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              background: 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: 8,
-                              cursor: 'pointer',
-                              transition: 'all 0.2s',
-                              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
-                              fontSize: 18
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)';
-                              e.currentTarget.style.borderColor = '#3b82f6';
-                              e.currentTarget.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.1)';
-                              e.currentTarget.style.transform = 'translateY(-1px)';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)';
-                              e.currentTarget.style.borderColor = '#e2e8f0';
-                              e.currentTarget.style.boxShadow = '0 1px 2px rgba(0, 0, 0, 0.05)';
-                              e.currentTarget.style.transform = 'translateY(0)';
-                            }}
-                            title="Renommer le chapitre"
-                          >
-                            ✏️
-                          </button>
+                          ✏️
+                        </button>
 
-                          {/* Supprimer */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteChapter(chapter.id);
-                            }}
-                            style={{
-                              width: 36,
-                              height: 36,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              background: 'linear-gradient(135deg, #fef2f2 0%, #ffffff 100%)',
-                              border: '1px solid #fecaca',
-                              borderRadius: 8,
-                              cursor: 'pointer',
-                              transition: 'all 0.2s',
-                              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
-                              fontSize: 18
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)';
-                              e.currentTarget.style.borderColor = '#ef4444';
-                              e.currentTarget.style.boxShadow = '0 2px 4px rgba(239, 68, 68, 0.15)';
-                              e.currentTarget.style.transform = 'translateY(-1px)';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'linear-gradient(135deg, #fef2f2 0%, #ffffff 100%)';
-                              e.currentTarget.style.borderColor = '#fecaca';
-                              e.currentTarget.style.boxShadow = '0 1px 2px rgba(0, 0, 0, 0.05)';
-                              e.currentTarget.style.transform = 'translateY(0)';
-                            }}
-                            title="Supprimer le chapitre"
-                          >
-                            🗑️
-                          </button>
+                        {/* Supprimer */}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteChapter(chapter.id);
+                          }}
+                          style={{
+                            width: 36,
+                            height: 36,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: 'linear-gradient(135deg, #fef2f2 0%, #ffffff 100%)',
+                            border: '1px solid #fecaca',
+                            borderRadius: 8,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+                            fontSize: 18
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'linear-gradient(135deg, #fee2e2 0%, #fecaca 100%)';
+                            e.currentTarget.style.borderColor = '#ef4444';
+                            e.currentTarget.style.boxShadow = '0 2px 4px rgba(239, 68, 68, 0.15)';
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'linear-gradient(135deg, #fef2f2 0%, #ffffff 100%)';
+                            e.currentTarget.style.borderColor = '#fecaca';
+                            e.currentTarget.style.boxShadow = '0 1px 2px rgba(0, 0, 0, 0.05)';
+                            e.currentTarget.style.transform = 'translateY(0)';
+                          }}
+                          title="Supprimer le chapitre"
+                        >
+                          🗑️
+                        </button>
                         </div>
                       )}
                     </div>
-                  </div>
+                      </div>
 
                   {/* Liste des leçons (toujours visible en mode Supabase) */}
                   {useSupabase && chapter.lessons && chapter.lessons.length > 0 && (
@@ -2486,8 +2899,8 @@ export default function AdminProgramDetail() {
                         marginBottom: 12,
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em',
-                        display: 'flex',
-                        alignItems: 'center',
+                            display: 'flex',
+                            alignItems: 'center',
                         gap: 8
                       }}>
                         📖 LEÇONS ({chapter.lessons.length})
@@ -2513,14 +2926,14 @@ export default function AdminProgramDetail() {
                                       <div
                                         ref={provided.innerRef}
                                         {...provided.draggableProps}
-                                        style={{
+                              style={{
                                           ...provided.draggableProps.style,
                                           padding: '12px 16px',
                                           background: snapshot.isDragging ? '#f0f9ff' : 'white',
                                           border: `1px solid ${snapshot.isDragging ? '#3b82f6' : '#e5e7eb'}`,
                                           borderRadius: 8,
-                                          display: 'flex',
-                                          alignItems: 'center',
+                                display: 'flex',
+                                alignItems: 'center',
                                           gap: 12,
                                           transition: 'background 0.2s'
                                         }}
@@ -2528,11 +2941,11 @@ export default function AdminProgramDetail() {
                                         {/* Drag Handle */}
                                         <div
                                           {...provided.dragHandleProps}
-                                          style={{
+                              style={{
                                             cursor: 'grab',
                                             color: '#9ca3af',
-                                            display: 'flex',
-                                            alignItems: 'center',
+                                display: 'flex',
+                                alignItems: 'center',
                                             fontSize: 18
                                           }}
                                         >
@@ -2544,9 +2957,9 @@ export default function AdminProgramDetail() {
                                           width: 32,
                                           height: 32,
                                           background: '#eff6ff',
-                                          borderRadius: 6,
-                                          display: 'flex',
-                                          alignItems: 'center',
+                                borderRadius: 6,
+                                display: 'flex',
+                                alignItems: 'center',
                                           justifyContent: 'center',
                                           flexShrink: 0,
                                           fontSize: 16
@@ -2566,17 +2979,17 @@ export default function AdminProgramDetail() {
                                         </div>
                                         
                                         {/* Boutons d'action */}
-                                        <button
+                            <button
                                           onClick={() => navigate(`/admin/programs/${programId}/chapters/${chapter.id}/lessons/${lesson.id}/edit`)}
-                                          style={{
+                              style={{
                                             width: 32,
                                             height: 32,
                                             padding: 0,
                                             background: 'transparent',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
+                                border: 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
                                             justifyContent: 'center',
                                             borderRadius: 6,
                                             transition: 'background 0.2s'
@@ -2586,9 +2999,9 @@ export default function AdminProgramDetail() {
                                           title="Éditer"
                                         >
                                           <Pencil size={16} color="#6b7280" />
-                                        </button>
-                                        
-                                        <button
+                            </button>
+
+                            <button
                                           onClick={async () => {
                                             try {
                                               console.log('🔄 Duplication de la leçon:', lesson.id);
@@ -2614,16 +3027,16 @@ export default function AdminProgramDetail() {
                                               console.error('❌ Erreur duplication:', error);
                                               alert('Erreur lors de la duplication de la leçon');
                                             }
-                                          }}
-                                          style={{
+                              }}
+                              style={{
                                             width: 32,
                                             height: 32,
                                             padding: 0,
                                             background: 'transparent',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
+                                border: 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
                                             justifyContent: 'center',
                                             borderRadius: 6,
                                             transition: 'background 0.2s'
@@ -2633,9 +3046,9 @@ export default function AdminProgramDetail() {
                                           title="Dupliquer"
                                         >
                                           <Copy size={16} color="#6b7280" />
-                                        </button>
-                                        
-                                        <button
+                            </button>
+
+                            <button
                                           onClick={async () => {
                                             if (window.confirm('Supprimer cette leçon ?')) {
                                               try {
@@ -2648,16 +3061,16 @@ export default function AdminProgramDetail() {
                                                 alert('Erreur lors de la suppression');
                                               }
                                             }
-                                          }}
-                                          style={{
+                              }}
+                              style={{
                                             width: 32,
                                             height: 32,
                                             padding: 0,
                                             background: 'transparent',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
+                                border: 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
                                             justifyContent: 'center',
                                             borderRadius: 6,
                                             transition: 'background 0.2s'
@@ -2665,15 +3078,15 @@ export default function AdminProgramDetail() {
                                           onMouseEnter={(e) => e.currentTarget.style.background = '#fef2f2'}
                                           onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                           title="Supprimer"
-                                        >
-                                          <Trash2 size={16} color="#ef4444" />
-                                        </button>
-                                      </div>
-                                    )}
+                            >
+                              <Trash2 size={16} color="#ef4444" />
+                            </button>
+                          </div>
+                        )}
                                   </Draggable>
                                 ))}
                               {provided.placeholder}
-                            </div>
+                      </div>
                           )}
                         </Droppable>
                       </DragDropContext>
@@ -3040,7 +3453,7 @@ export default function AdminProgramDetail() {
 
                 </>
             );})}
-          </div>
+        </div>
       )}
 
       {/* Modal création catégorie */}
