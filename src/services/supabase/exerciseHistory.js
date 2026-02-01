@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase';
 export const getExerciseHistory = async (exerciseId, userId) => {
   try {
     const { data, error } = await supabase
-      .from('exercise_history')
+      .from('exercise_results')
       .select('*')
       .eq('exercise_id', exerciseId)
       .eq('user_id', userId)
@@ -26,7 +26,7 @@ export const getExerciseHistory = async (exerciseId, userId) => {
 export const getLastAttempt = async (exerciseId, userId) => {
   try {
     const { data, error } = await supabase
-      .from('exercise_history')
+      .from('exercise_results')
       .select('*')
       .eq('exercise_id', exerciseId)
       .eq('user_id', userId)
@@ -52,7 +52,7 @@ export const getLastAttempt = async (exerciseId, userId) => {
 export const saveExerciseAttempt = async (attemptData) => {
   try {
     const { data, error } = await supabase
-      .from('exercise_history')
+      .from('exercise_results')
       .insert([{
         user_id: attemptData.user_id,
         exercise_id: attemptData.exercise_id,
@@ -79,7 +79,7 @@ export const saveExerciseAttempt = async (attemptData) => {
 export const getUserExerciseStats = async (userId, organizationId) => {
   try {
     const { data, error } = await supabase
-      .from('exercise_history')
+      .from('exercise_results')
       .select(`
         *,
         exercises!inner (

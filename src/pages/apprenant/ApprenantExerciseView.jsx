@@ -70,7 +70,7 @@ export default function ApprenantExerciseView() {
       // Calculer le score
       const calculatedScore = calculateScore(exercise, answers);
       
-      // Enregistrer dans exercise_history
+      // Enregistrer dans exercise_results
       await saveExerciseAttempt({
         user_id: user.id,
         exercise_id: exerciseId,
