@@ -58,6 +58,7 @@ export const saveExerciseAttempt = async (attemptData) => {
         exercise_id: attemptData.exercise_id,
         answers: attemptData.answers,
         score: attemptData.score,
+        started_at: attemptData.started_at || new Date().toISOString(),
         completed_at: attemptData.completed_at || new Date().toISOString()
       }])
       .select()
