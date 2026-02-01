@@ -15,6 +15,7 @@ export default function ApprenantExerciseView() {
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(null);
+  const [startedAt] = useState(new Date().toISOString());
 
   useEffect(() => {
     if (user && organizationId && exerciseId) {
@@ -76,6 +77,7 @@ export default function ApprenantExerciseView() {
         exercise_id: exerciseId,
         answers: answers,
         score: calculatedScore,
+        started_at: startedAt,
         completed_at: new Date().toISOString()
       });
 
