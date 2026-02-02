@@ -40,6 +40,7 @@ export default function AdminPrograms() {
 
   // États Supabase
   const { organizationId: supabaseOrgId } = useSupabaseAuth();
+  const organizationId = supabaseOrgId; // ✅ Alias pour compatibilité code Firebase
   const useSupabase = true; // ✅ Toujours Supabase maintenant
 
   const [programs, setPrograms] = useState([]);
