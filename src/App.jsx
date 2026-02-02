@@ -73,6 +73,7 @@ import ApprenantProgramEvaluationResults from './pages/apprenant/ApprenantProgra
 import ApprenantHistorique from './pages/apprenant/ApprenantHistorique';
 import ApprenantBadges from './pages/apprenant/ApprenantBadges';
 import ExerciseDebugPage from './pages/apprenant/ExerciseDebugPage';
+import EvaluationView from './pages/apprenant/EvaluationView';
 
 function AppContent() {
   const location = useLocation();
@@ -388,6 +389,13 @@ function AppContent() {
             <Route path="exercise/:exerciseId" element={
               <ProtectedRoute>
                 <ApprenantExerciseView />
+              </ProtectedRoute>
+            } />
+            
+            {/* 🎓 Évaluation finale du programme */}
+            <Route path="evaluation/:programId" element={
+              <ProtectedRoute>
+                <EvaluationView />
               </ProtectedRoute>
             } />
             

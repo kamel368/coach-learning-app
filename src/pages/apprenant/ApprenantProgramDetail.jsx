@@ -4,6 +4,7 @@ import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import { getPrograms } from '../../services/supabase/programs';
 import { getChaptersByProgram, countLessonsByChapter } from '../../services/supabase/chapters';
 import { calculateProgramCompletion } from '../../services/supabase/progress';
+import { supabase } from '../../lib/supabase';
 import { ArrowLeft, BookOpen, Clock, ChevronRight, CheckCircle } from 'lucide-react';
 
 export default function ApprenantProgramDetail() {
@@ -57,18 +58,28 @@ export default function ApprenantProgramDetail() {
 
       setChapters(chaptersData || []);
 
-      // 3. Charger le nombre de leçons pour chaque chapitre
+      // 3. Charger le nombre de leçons et exercices pour chaque chapitre
       const chaptersWithDetails = await Promise.all(
         (chaptersData || []).map(async (chapter) => {
           const { count } = await countLessonsByChapter(chapter.id);
+          
+          // Charger aussi les exercices pour comptage
+          const { data: exercises } = await supabase
+            .from('exercises')
+            .select('id, exercise_data')
+            .eq('chapter_id', chapter.id)
+            .eq('hidden', false);
+          
           return {
             ...chapter,
-            lessonsCount: count
+            lessonsCount: count,
+            exercises: exercises || []
           };
         })
       );
 
       setChaptersWithProgress(chaptersWithDetails);
+      setChapters(chaptersWithDetails);
 
       // 4. Calculer la progression globale
       const completion = await calculateProgramCompletion(user.id, programId);
@@ -400,6 +411,75 @@ export default function ApprenantProgramDetail() {
           </div>
         )}
       </div>
+
+      {/* BOUTON ÉVALUATION FINALE */}
+      {(() => {
+        // Compter le nombre total d'exercices et questions
+        const totalExercises = chapters.reduce((sum, chapter) => {
+          return sum + (chapter.exercises?.length || 0);
+        }, 0);
+
+        const totalQuestions = chapters.reduce((sum, chapter) => {
+          return sum + (chapter.exercises || []).reduce((exSum, exercise) => {
+            return exSum + (exercise.exercise_data?.blocks?.length || 0);
+          }, 0);
+        }, 0);
+
+        if (totalExercises === 0) return null;
+
+        return (
+          <div style={{
+            marginTop: 40,
+            padding: 32,
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            borderRadius: 16,
+            textAlign: 'center',
+            boxShadow: '0 10px 40px rgba(102, 126, 234, 0.3)'
+          }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>🎓</div>
+            <div style={{
+              fontSize: 24,
+              fontWeight: 700,
+              color: 'white',
+              marginBottom: 12
+            }}>
+              Évaluation finale
+            </div>
+            <div style={{
+              fontSize: 16,
+              color: 'rgba(255, 255, 255, 0.9)',
+              marginBottom: 24
+            }}>
+              {totalQuestions} questions · Seuil: 70% · Temps: 60 min
+            </div>
+            <button
+              onClick={() => navigate(`/apprenant/evaluation/${programId}`)}
+              style={{
+                padding: '16px 48px',
+                background: 'white',
+                border: 'none',
+                borderRadius: 12,
+                cursor: 'pointer',
+                fontSize: 18,
+                fontWeight: 700,
+                color: '#667eea',
+                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.2)',
+                transition: 'all 0.3s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'scale(1.05)';
+                e.currentTarget.style.boxShadow = '0 6px 30px rgba(0, 0, 0, 0.3)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'scale(1)';
+                e.currentTarget.style.boxShadow = '0 4px 20px rgba(0, 0, 0, 0.2)';
+              }}
+            >
+              🚀 Passer l'évaluation
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }

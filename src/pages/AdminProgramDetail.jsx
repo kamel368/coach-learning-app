@@ -54,7 +54,7 @@ export default function AdminProgramDetail() {
   const [editingChapter, setEditingChapter] = useState(null);
 
   // États évaluation
-  // const [evaluationStats, setEvaluationStats] = useState(null); // DÉSACTIVÉ TEMPORAIREMENT
+  const [evaluationStats, setEvaluationStats] = useState(null);
 
   // État pour l'expansion des leçons
 
@@ -269,9 +269,39 @@ export default function AdminProgramDetail() {
         console.log('✅ Chapitres avec leçons et exercices chargés:', chaptersWithExercises);
       }
 
-      // DÉSACTIVÉ TEMPORAIREMENT - Charger les stats de l'évaluation
-      // const loadEvaluationStats = async () => { ... };
-      // await loadEvaluationStats();
+      // Charger les stats de l'évaluation finale
+      const loadEvaluationStats = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('evaluation_results')
+            .select('id, user_id, score, passed, completed_at')
+            .eq('program_id', programId);
+
+          if (error) throw error;
+
+          // Calculer stats
+          const totalAttempts = data?.length || 0;
+          const uniqueUsers = data ? [...new Set(data.map(r => r.user_id))].length : 0;
+          const passedCount = data ? data.filter(r => r.passed).length : 0;
+          const avgScore = data && data.length > 0
+            ? data.reduce((sum, r) => sum + r.score, 0) / data.length
+            : 0;
+
+          setEvaluationStats({
+            totalAttempts,
+            uniqueUsers,
+            passedCount,
+            avgScore: Math.round(avgScore * 10) / 10
+          });
+
+          console.log('✅ Stats évaluation:', totalAttempts, 'tentatives');
+        } catch (error) {
+          console.error('❌ Erreur stats évaluation:', error);
+          setEvaluationStats(null);
+        }
+      };
+
+      await loadEvaluationStats();
 
       setLoading(false);
     } catch (error) {
@@ -1946,10 +1976,251 @@ export default function AdminProgramDetail() {
         </div>
       )}
 
-      {/* SECTION ÉVALUATION FINALE - DÉSACTIVÉE TEMPORAIREMENT */}
-      {/* Section supprimée temporairement - À réimplémenter proprement */}
+      {/* SECTION ÉVALUATION FINALE */}
+      {useSupabase && (
+        <div style={{ marginTop: 40 }}>
+          <div style={{
+            fontSize: 14,
+            fontWeight: 600,
+            color: '#6b7280',
+            marginBottom: 12,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em'
+          }}>
+            📋 ÉVALUATION FINALE
+          </div>
 
-      {/* Section évaluation Firebase supprimée - Voir ligne 1949 */}
+          {(() => {
+            // Compter les exercices du programme
+            const totalExercises = chapters.reduce((sum, chapter) => {
+              return sum + (chapter.exercises?.length || 0);
+            }, 0);
+
+            const totalQuestions = chapters.reduce((sum, chapter) => {
+              return sum + (chapter.exercises || []).reduce((exSum, exercise) => {
+                return exSum + (exercise.exercise_data?.blocks?.length || 0);
+              }, 0);
+            }, 0);
+
+            if (totalExercises === 0) {
+              // Aucun exercice = aucune évaluation
+              return (
+                <div style={{
+                  padding: 48,
+                  background: '#f9fafb',
+                  border: '2px dashed #d1d5db',
+                  borderRadius: 12,
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: 48, marginBottom: 16 }}>📋</div>
+                  <div style={{
+                    fontSize: 18,
+                    fontWeight: 600,
+                    color: '#6b7280',
+                    marginBottom: 12
+                  }}>
+                    Aucune évaluation disponible
+                  </div>
+                  <div style={{
+                    fontSize: 14,
+                    color: '#9ca3af',
+                    maxWidth: 400,
+                    margin: '0 auto'
+                  }}>
+                    Créez des exercices dans les chapitres pour qu'une évaluation finale soit automatiquement disponible.
+                  </div>
+                </div>
+              );
+            }
+
+            // Exercices existent = évaluation disponible
+            return (
+              <div>
+                {/* Carte info évaluation */}
+                <div style={{
+                  padding: 24,
+                  background: 'white',
+                  border: '2px solid #10b981',
+                  borderRadius: 12,
+                  marginBottom: evaluationStats && evaluationStats.totalAttempts > 0 ? 16 : 0
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    {/* Icône */}
+                    <div style={{
+                      width: 56,
+                      height: 56,
+                      background: '#d1fae5',
+                      border: '2px solid #10b981',
+                      borderRadius: 12,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 28,
+                      flexShrink: 0
+                    }}>
+                      ✅
+                    </div>
+
+                    {/* Contenu */}
+                    <div style={{ flex: 1 }}>
+                      <div style={{
+                        fontSize: 18,
+                        fontWeight: 700,
+                        color: '#1f2937',
+                        marginBottom: 8
+                      }}>
+                        Évaluation finale disponible
+                      </div>
+                      
+                      <div style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 20,
+                        fontSize: 14,
+                        color: '#374151'
+                      }}>
+                        <div>
+                          <span style={{ fontWeight: 600 }}>📊</span> {totalExercises} exercice{totalExercises > 1 ? 's' : ''}
+                        </div>
+                        <div>
+                          <span style={{ fontWeight: 600 }}>❓</span> {totalQuestions} question{totalQuestions > 1 ? 's' : ''}
+                        </div>
+                        <div>
+                          <span style={{ fontWeight: 600 }}>🎯</span> Seuil: 70%
+                        </div>
+                        <div>
+                          <span style={{ fontWeight: 600 }}>⏱️</span> Temps: 60 min
+                        </div>
+                      </div>
+
+                      <div style={{
+                        fontSize: 13,
+                        color: '#6b7280',
+                        marginTop: 8
+                      }}>
+                        L'évaluation compile automatiquement tous les exercices du programme
+                      </div>
+                    </div>
+
+                    {/* Badge automatique */}
+                    <div style={{
+                      padding: '8px 16px',
+                      background: '#eff6ff',
+                      border: '2px solid #3b82f6',
+                      borderRadius: 8,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: '#1e40af',
+                      flexShrink: 0
+                    }}>
+                      ⚡ Automatique
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stats résultats (si tentatives existent) */}
+                {evaluationStats && evaluationStats.totalAttempts > 0 && (
+                  <div style={{
+                    padding: 24,
+                    background: '#f9fafb',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: 12
+                  }}>
+                    <div style={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: '#1f2937',
+                      marginBottom: 16
+                    }}>
+                      📊 Statistiques
+                    </div>
+
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                      gap: 20
+                    }}>
+                      <div>
+                        <div style={{ 
+                          fontSize: 13, 
+                          color: '#6b7280', 
+                          marginBottom: 6,
+                          fontWeight: 600
+                        }}>
+                          Tentatives
+                        </div>
+                        <div style={{ 
+                          fontSize: 28, 
+                          fontWeight: 700, 
+                          color: '#1f2937' 
+                        }}>
+                          {evaluationStats.totalAttempts}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ 
+                          fontSize: 13, 
+                          color: '#6b7280', 
+                          marginBottom: 6,
+                          fontWeight: 600
+                        }}>
+                          Apprenants
+                        </div>
+                        <div style={{ 
+                          fontSize: 28, 
+                          fontWeight: 700, 
+                          color: '#1f2937' 
+                        }}>
+                          {evaluationStats.uniqueUsers}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ 
+                          fontSize: 13, 
+                          color: '#6b7280', 
+                          marginBottom: 6,
+                          fontWeight: 600
+                        }}>
+                          Réussis
+                        </div>
+                        <div style={{ 
+                          fontSize: 28, 
+                          fontWeight: 700, 
+                          color: '#10b981' 
+                        }}>
+                          {evaluationStats.passedCount}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div style={{ 
+                          fontSize: 13, 
+                          color: '#6b7280', 
+                          marginBottom: 6,
+                          fontWeight: 600
+                        }}>
+                          Score moyen
+                        </div>
+                        <div style={{ 
+                          fontSize: 28, 
+                          fontWeight: 700, 
+                          color: '#3b82f6' 
+                        }}>
+                          {evaluationStats.avgScore}%
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* Section évaluation Firebase supprimée - Voir ligne ci-dessus */}
 
       {/* Liste des chapitres avec drag & drop - FIREBASE */}
       {!useSupabase && (
