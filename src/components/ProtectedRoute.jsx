@@ -1,9 +1,9 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useSupabaseAuth } from '../contexts/SupabaseAuthContext';
 
 const ProtectedRoute = ({ children, allowedRoles = [] }) => {
-  const { user, userRole, loading, isSuperAdmin } = useAuth();
+  const { user, userData, loading } = useSupabaseAuth();
   const location = useLocation();
 
   // Attendre le chargement
@@ -25,6 +25,15 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     return <Navigate to="/login" replace />;
   }
 
+  // Si pas de userData, rediriger vers login (profil non trouvé)
+  if (!userData) {
+    console.error('⚠️ User connecté mais userData non trouvé');
+    return <Navigate to="/login" replace />;
+  }
+
+  const userRole = userData.role;
+  const isSuperAdmin = userRole === 'super_admin';
+
   // Vérifier le rôle si des rôles sont spécifiés
   if (allowedRoles.length > 0) {
     // Si 'superadmin' est dans les rôles requis, seul un Super Admin peut accéder
@@ -42,7 +51,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
       // Rediriger selon le rôle
       if (userRole === 'learner') {
         return <Navigate to="/apprenant/dashboard" replace />;
-      } else if (userRole === 'admin' || userRole === 'trainer') {
+      } else if (userRole === 'entity_admin' || userRole === 'trainer') {
         return <Navigate to="/admin" replace />;
       }
       return <Navigate to="/login" replace />;
@@ -64,7 +73,7 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   }
 
   // Si admin essaie d'accéder à une route apprenant → rediriger vers dashboard admin
-  if ((userRole === 'admin' || userRole === 'trainer') && isApprenantRoute) {
+  if ((userRole === 'entity_admin' || userRole === 'trainer') && isApprenantRoute) {
     return <Navigate to="/admin" replace />;
   }
 

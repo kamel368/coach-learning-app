@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { 
-  getUserProgress, 
-  createUserProgress, 
-  updateUserProgress,
-  markLessonComplete 
-} from '../services/userDataService';
+// Firebase imports - OBSOLÈTE - Hook désactivé (migration Supabase nécessaire)
+// import { 
+//   getUserProgress, 
+//   createUserProgress, 
+//   updateUserProgress,
+//   markLessonComplete 
+// } from '../services/userDataService';
 import { useAuth } from '../context/AuthContext';
 
 /**

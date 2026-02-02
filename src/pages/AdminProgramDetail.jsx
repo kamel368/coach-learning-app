@@ -1,18 +1,6 @@
 // src/pages/AdminProgramDetail.jsx
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { db } from "../firebase";
-import {
-  doc,
-  getDoc,
-  updateDoc,
-  Timestamp,
-  collection,
-  addDoc,
-  getDocs,
-  deleteDoc,
-  setDoc,
-} from "firebase/firestore";
 import { Plus, FileText, HelpCircle, BrainCircuit, ListTree, Eye, EyeOff, Edit2, FileEdit, Trash2, GripVertical, Pencil, ChevronDown, Layers, ArrowLeft, Copy, Target } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import LessonsList from '../components/LessonsList';
@@ -46,7 +34,6 @@ export default function AdminProgramDetail() {
   const [expandedChapters, setExpandedChapters] = useState(new Set());
 
   // États Supabase
-  const [useSupabase, setUseSupabase] = useState(false);
   const { user: supabaseUser, organizationId: supabaseOrgId } = useSupabaseAuth();
 
   // États modal
@@ -58,134 +45,13 @@ export default function AdminProgramDetail() {
 
   // État pour l'expansion des leçons
 
-  // --------- Détection automatique de la source ---------
-  useEffect(() => {
-    // Détection automatique : si on a un user Supabase et pas de données Firebase, basculer sur Supabase
-    const autoDetectSource = async () => {
-      if (supabaseUser && supabaseOrgId && programId) {
-        // Essayer de charger depuis Supabase d'abord
-        const { data: programs } = await getPrograms(supabaseOrgId);
-        const foundInSupabase = programs?.some(p => p.id === programId);
-        
-        if (foundInSupabase) {
-          console.log('✅ Programme trouvé dans Supabase, bascule auto');
-          setUseSupabase(true);
-          return;
-        }
-      }
-      
-      // Sinon, rester sur Firebase
-      setUseSupabase(false);
-    };
-
-    autoDetectSource();
-  }, [programId, supabaseUser, supabaseOrgId]);
-
   // --------- Chargement initial ---------
   useEffect(() => {
-    if (useSupabase) {
-      // Mode Supabase
-      if (supabaseOrgId && programId) {
-        loadSupabaseData();
-      }
-    } else {
-      // Mode Firebase (code existant)
-    if (!programId || !organizationId) return; // Attendre programId et organizationId
-      load();
+    // Mode Supabase uniquement
+    if (supabaseOrgId && programId) {
+      loadSupabaseData();
     }
-  }, [programId, organizationId, supabaseOrgId, useSupabase]);
-    
-    const load = async () => {
-      try {
-        setLoading(true);
-
-        // Programme - charger depuis l'organisation
-        let programSnap;
-        
-        if (organizationId) {
-          // Nouvelle structure
-          const programRef = doc(db, "organizations", organizationId, "programs", programId);
-          programSnap = await getDoc(programRef);
-          console.log('📚 Programme chargé depuis /organizations/' + organizationId + '/programs/' + programId);
-        } else {
-          // Fallback ancienne structure
-          const programRef = doc(db, "programs", programId);
-          programSnap = await getDoc(programRef);
-          console.log('⚠️ Fallback: Programme depuis /programs/' + programId);
-        }
-        
-        if (!programSnap.exists()) {
-          setError("Programme introuvable.");
-          setLoading(false);
-          return;
-        }
-        setProgram({ id: programSnap.id, ...programSnap.data() });
-
-        // Charger les catégories
-        let categoriesSnap;
-        if (organizationId) {
-          categoriesSnap = await getDocs(collection(db, "organizations", organizationId, "categories"));
-        } else {
-          categoriesSnap = await getDocs(collection(db, "categories"));
-        }
-
-        const categoriesList = categoriesSnap.docs.map(d => ({
-          id: d.id,
-          ...d.data()
-        }));
-        setCategories(categoriesList);
-        console.log('📂 Catégories chargées:', categoriesList.length);
-
-        // Chapitres (chapitres) - charger depuis l'organisation
-        const modulesRef = organizationId
-          ? collection(db, "organizations", organizationId, "programs", programId, "chapitres")
-          : collection(db, "programs", programId, "chapitres");
-        
-        const modulesSnap = await getDocs(modulesRef);
-        const modulesList = modulesSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.order || 0) - (b.order || 0));
-        setChapters(modulesList);
-        
-        console.log('📂 Chapitres chargés:', modulesList.length);
-
-        // Leçons par chapitre - charger depuis l'organisation
-        const lessonsMap = {};
-        for (const mod of modulesList) {
-          const lessonsRef = organizationId
-            ? collection(db, "organizations", organizationId, "programs", programId, "chapitres", mod.id, "lessons")
-            : collection(db, "programs", programId, "chapitres", mod.id, "lessons");
-          
-          const lessonsSnap = await getDocs(lessonsRef);
-          lessonsMap[mod.id] = lessonsSnap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .sort((a, b) => (a.order || 0) - (b.order || 0));
-        }
-        setLessonsByChapter(lessonsMap);
-        
-        console.log('📄 Leçons chargées par chapitre');
-
-        // (Optionnel) Exercices et exercices IA si tu veux aussi les structurer par programme
-        const quizzesSnap = await getDocs(collection(db, "quizzes"));
-        setQuizzes(
-          quizzesSnap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((q) => q.programId === programId)
-        );
-
-        const aiSnap = await getDocs(collection(db, "aiExercises"));
-        setAiExercises(
-          aiSnap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((a) => a.programId === programId)
-        );
-      } catch (err) {
-        console.error(err);
-        setError("Erreur lors du chargement du programme.");
-      } finally {
-        setLoading(false);
-      }
-    };
+  }, [programId, supabaseOrgId]);
 
   const loadSupabaseData = async () => {
     if (!supabaseOrgId || !programId) return;
@@ -531,8 +397,7 @@ export default function AdminProgramDetail() {
   const formatDate = (ts) => {
     if (!ts) return "—";
     try {
-      const date =
-        ts instanceof Timestamp ? ts.toDate() : new Date(ts.seconds ? ts.seconds * 1000 : ts);
+      const date = typeof ts === 'string' ? new Date(ts) : new Date();
       return date.toLocaleDateString("fr-FR", {
         year: "numeric",
         month: "2-digit",
@@ -549,6 +414,9 @@ export default function AdminProgramDetail() {
   };
 
   const saveTitle = async () => {
+    // TODO: Migrer vers Supabase
+    console.warn('saveTitle: Fonction Firebase désactivée');
+    /*
     if (!program) return;
     try {
       const ref = organizationId
@@ -565,6 +433,7 @@ export default function AdminProgramDetail() {
       console.error(err);
       alert("Erreur lors de la mise à jour du titre.");
     }
+    */
   };
 
   const handleToggleChapterHidden = async (chapterId, hidden) => {
@@ -876,30 +745,12 @@ export default function AdminProgramDetail() {
     if (!window.confirm("Supprimer ce chapitre (les leçons associées resteront en base si tu ne les traites pas) ?")) return;
     
     try {
-      if (useSupabase) {
-        // Mode Supabase
-        const { error } = await deleteChapter(chapterId);
-        if (error) throw error;
-        
-        console.log('✅ Chapitre supprimé (Supabase)');
-        await loadSupabaseData();
-      } else {
-        // Mode Firebase
-      const ref = organizationId
-        ? doc(db, "organizations", organizationId, "programs", program.id, "chapitres", chapterId)
-        : doc(db, "programs", program.id, "chapitres", chapterId);
+      // Mode Supabase uniquement
+      const { error } = await deleteChapter(chapterId);
+      if (error) throw error;
       
-      await deleteDoc(ref);
-      
-      setChapters((prev) => prev.filter((c) => c.id !== chapterId));
-      setLessonsByChapter((prev) => {
-        const copy = { ...prev };
-        delete copy[chapterId];
-        return copy;
-      });
-      
-        console.log('✅ Chapitre supprimé (Firebase)');
-      }
+      console.log('✅ Chapitre supprimé');
+      await loadSupabaseData();
     } catch (err) {
       console.error(err);
       alert("Erreur lors de la suppression du chapitre.");
@@ -1286,47 +1137,6 @@ export default function AdminProgramDetail() {
       </div>
 
       {/* Toggle Firebase/Supabase */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '12px 16px',
-        background: useSupabase ? '#e7f3ff' : '#fff5e6',
-        borderRadius: 8,
-        marginBottom: 20,
-        border: `2px solid ${useSupabase ? '#3b82f6' : '#f59e0b'}`
-      }}>
-        <div style={{ fontSize: 24 }}>
-          {useSupabase ? '🔷' : '🔥'}
-        </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
-            Source : {useSupabase ? 'Supabase (PostgreSQL)' : 'Firebase (Firestore)'}
-          </div>
-          <div style={{ fontSize: 12, color: '#666' }}>
-            {useSupabase 
-              ? `Organisation: ${supabaseOrgId || 'Non connecté'}` 
-              : `Organisation: ${organizationId || 'Chargement...'}`
-            }
-          </div>
-        </div>
-        <button
-          onClick={() => setUseSupabase(!useSupabase)}
-          style={{
-            padding: '8px 16px',
-            background: useSupabase ? '#3b82f6' : '#f59e0b',
-            color: 'white',
-            border: 'none',
-            borderRadius: 6,
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: 14
-          }}
-        >
-          → {useSupabase ? 'Firebase' : 'Supabase'}
-        </button>
-      </div>
-
       {/* Header programme */}
       <div
         style={{

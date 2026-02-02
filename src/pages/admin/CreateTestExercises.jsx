@@ -1,6 +1,7 @@
+// TODO: Migrer vers Supabase ou supprimer (page de test)
 import React, { useState } from 'react';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+// import { doc, getDoc, updateDoc } from 'firebase/firestore';
+// import { db } from '../../firebase';
 import { useAuth } from '../../context/AuthContext';
 
 export default function CreateTestExercises() {

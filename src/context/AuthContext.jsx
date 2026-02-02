@@ -1,7 +1,10 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { auth, db } from '../firebase';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+// TODO: Ce fichier utilise Firebase et doit être complètement migré vers Supabase
+// Pour l'instant, les imports Firebase sont commentés pour éviter les erreurs 404
+// import { auth, db } from '../firebase';
+// import { onAuthStateChanged, signOut } from 'firebase/auth';
+// import { doc, getDoc } from 'firebase/firestore';
+import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 
 // Créer le contexte
 const AuthContext = createContext();
@@ -26,177 +29,21 @@ export const AuthProvider = ({ children }) => {
   const [viewAsUserId, setViewAsUserId] = useState(null);
 
   useEffect(() => {
-    // Vérifier si on est en mode "viewAs" au chargement
-    const savedViewAsUserId = localStorage.getItem('viewAsUserId');
-    if (savedViewAsUserId) {
-      setViewAsUserId(savedViewAsUserId);
-    }
+    // TODO: Migrer complètement vers Supabase Auth
+    // Code Firebase temporairement désactivé pour éviter les erreurs
+    console.warn('⚠️ AuthContext utilise encore Firebase - Migration nécessaire');
     
+    // Initialiser avec un état vide pour éviter les erreurs
+    setLoading(false);
+    
+    /*
+    // Code Firebase original (désactivé)
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      console.log('🔐 Auth state changed:', firebaseUser?.email);
-      
-      // Si mode "viewAs" activé, charger les données de l'utilisateur cible
-      const targetUserId = savedViewAsUserId || viewAsUserId;
-      
-      if (firebaseUser && targetUserId) {
-        console.log('👁️ Mode "Voir comme" activé pour:', targetUserId);
-        
-        try {
-          // D'abord, récupérer l'organizationId de l'utilisateur cible depuis /users
-          const targetUserDoc = await getDoc(doc(db, 'users', targetUserId));
-          const targetOrgId = targetUserDoc.exists() 
-            ? (targetUserDoc.data().organizationId || DEFAULT_ORG_ID)
-            : DEFAULT_ORG_ID;
-          
-          console.log('👁️ organizationId de l\'utilisateur cible:', targetOrgId);
-          
-          // Charger les données de l'utilisateur cible depuis son organisation
-          const targetEmployeeDoc = await getDoc(
-            doc(db, 'organizations', targetOrgId, 'employees', targetUserId)
-          );
-          
-          if (targetEmployeeDoc.exists()) {
-            const targetData = targetEmployeeDoc.data();
-            const targetProfile = targetData.profile || {};
-            
-            // Créer un user object modifié
-            const viewAsUser = {
-              ...firebaseUser,
-              uid: targetUserId,
-              email: targetProfile.email,
-              displayName: `${targetProfile.firstName || ''} ${targetProfile.lastName || ''}`.trim()
-            };
-            
-            setUser(viewAsUser);
-            setEmployeeData(targetData);
-            setUserRole(targetProfile.role || 'learner');
-            setOrganizationId(targetOrgId);
-            setIsSuperAdmin(false);
-            setLoading(false);
-            
-            console.log('✅ Mode "Voir comme" activé avec succès pour org:', targetOrgId);
-            return;
-          }
-        } catch (error) {
-          console.error('❌ Erreur mode "Voir comme":', error);
-          // Nettoyer le mode viewAs en cas d'erreur
-          localStorage.removeItem('viewAsUserId');
-          localStorage.removeItem('viewAsUserEmail');
-          setViewAsUserId(null);
-        }
-      }
-      
-      if (firebaseUser) {
-        setUser(firebaseUser);
-
-        try {
-          // 1. Vérifier si Super Admin
-          const superAdminDoc = await getDoc(
-            doc(db, 'platformAdmins', firebaseUser.uid)
-          );
-          
-          if (superAdminDoc.exists()) {
-            console.log('👑 Super Admin détecté');
-            setIsSuperAdmin(true);
-            setUserRole('superadmin');
-            setEmployeeData(superAdminDoc.data());
-            
-            // Super Admin a accès à l'org par défaut pour pouvoir tester
-            setOrganizationId(DEFAULT_ORG_ID);
-            
-            // Charger les infos de l'org par défaut
-            try {
-              const orgDoc = await getDoc(doc(db, 'organizations', DEFAULT_ORG_ID));
-              if (orgDoc.exists()) {
-                setOrganizationInfo(orgDoc.data());
-                console.log('🏢 Organisation chargée pour Super Admin:', DEFAULT_ORG_ID);
-              }
-            } catch (e) {
-              console.log('⚠️ Impossible de charger l\'organisation par défaut');
-            }
-            
-            setLoading(false);
-            return;
-          }
-
-          // 2. Chercher d'abord dans /users pour récupérer l'organizationId
-          setIsSuperAdmin(false);
-          
-          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-          let userOrgId = DEFAULT_ORG_ID;
-          
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            userOrgId = userData.organizationId || DEFAULT_ORG_ID;
-            console.log('📦 organizationId depuis /users:', userOrgId);
-          }
-          
-          // Puis chercher dans employees avec le bon organizationId
-          const employeeDoc = await getDoc(
-            doc(db, 'organizations', userOrgId, 'employees', firebaseUser.uid)
-          );
-          
-          if (employeeDoc.exists()) {
-            const empData = employeeDoc.data();
-            const profile = empData.profile || {};
-            
-            console.log('👤 Employee trouvé:', profile.email, '- Role:', profile.role, '- Org:', userOrgId);
-            
-            setEmployeeData(empData);
-            setUserRole(profile.role || 'learner');
-            setOrganizationId(userOrgId);
-            
-            const orgDoc = await getDoc(doc(db, 'organizations', userOrgId));
-            if (orgDoc.exists()) {
-              setOrganizationInfo(orgDoc.data());
-            }
-          } else {
-            // 3. Fallback ancienne structure /users
-            console.log('⚠️ Fallback: Employee non trouvé, utilisation des données /users');
-            
-            if (userDoc.exists()) {
-              const userData = userDoc.data();
-              console.log('📦 User trouvé (ancienne structure):', userData.email);
-              console.log('📦 organizationId depuis /users:', userData.organizationId);
-              
-              setUserRole(userData.role || 'learner');
-              
-              // Utiliser l'organizationId du document, sinon fallback sur org_default
-              const orgId = userData.organizationId || DEFAULT_ORG_ID;
-              setOrganizationId(orgId);
-              setEmployeeData({ profile: userData });
-              console.log('✅ organizationId défini:', orgId);
-              
-              const orgDoc = await getDoc(doc(db, 'organizations', orgId));
-              if (orgDoc.exists()) {
-                setOrganizationInfo(orgDoc.data());
-              }
-            } else {
-              console.log('❌ Utilisateur non trouvé dans /users');
-              setUserRole(null);
-              setOrganizationId(null);
-            }
-          }
-          
-        } catch (error) {
-          console.error('❌ Erreur AuthContext:', error);
-          setUserRole(null);
-          setOrganizationId(null);
-        }
-        
-      } else {
-        setUser(null);
-        setUserRole(null);
-        setOrganizationId(null);
-        setOrganizationInfo(null);
-        setIsSuperAdmin(false);
-        setEmployeeData(null);
-      }
-      
-      setLoading(false);
+      // ... code Firebase ...
     });
-
+    
     return () => unsubscribe();
+    */
   }, [viewAsUserId]);
 
   // Helpers pour les chemins Firebase
@@ -249,8 +96,13 @@ export const AuthProvider = ({ children }) => {
         setViewAsUserId(null);
       }
       
-      // Déconnexion Firebase
+      // TODO: Migrer vers Supabase Auth
+      console.warn('⚠️ Déconnexion Firebase désactivée - Migration nécessaire');
+      
+      /*
+      // Déconnexion Firebase (désactivé)
       await signOut(auth);
+      */
       
       // Réinitialiser les états
       setUser(null);
@@ -282,6 +134,7 @@ export const AuthProvider = ({ children }) => {
     enableViewAs,
     disableViewAs,
     logout,
+    signOut: logout, // Alias pour compatibilité avec Navbar
     getEmployeePath,
     getLearningPath,
     getProgramsPath,

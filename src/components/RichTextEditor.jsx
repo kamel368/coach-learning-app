@@ -2,8 +2,9 @@ import { useRef, useMemo } from 'react';
 import ReactQuill, { Quill } from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import ImageUploader from 'quill-image-uploader';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '../firebase';
+// TODO: Migrer vers Supabase Storage
+// import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+// import { storage } from '../firebase';
 
 Quill.register('chapters/imageUploader', ImageUploader);
 
@@ -26,10 +27,16 @@ export default function RichTextEditor({ value, onChange, placeholder = "Commenc
     },
     imageUploader: {
       upload: async (file) => {
+        // TODO: Migrer vers Supabase Storage
+        console.warn('Upload d\'image désactivé (Firebase Storage supprimé)');
+        alert('L\'upload d\'images n\'est pas encore migré vers Supabase');
+        throw new Error('Image upload not yet migrated to Supabase');
+        /*
         const storageRef = ref(storage, `lessons/images/${Date.now()}_${file.name}`);
         await uploadBytes(storageRef, file);
         const url = await getDownloadURL(storageRef);
         return url;
+        */
       }
     },
   }), []);

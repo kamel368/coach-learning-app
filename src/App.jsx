@@ -1,22 +1,16 @@
 // src/App.jsx
 import './lib/supabase';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
+// import { AuthProvider } from "./context/AuthContext"; // ❌ Firebase - Obsolète
 import { SupabaseAuthProvider } from "./contexts/SupabaseAuthContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import ToastContainer from "./components/Toast/ToastContainer";
 import ProtectedRoute from "./components/ProtectedRoute";
 
-// Script d'audit des exercices (disponible via window.auditExercises dans la console)
-import './scripts/auditExercises';
-import './scripts/migrateToMultiTenant';
-import './scripts/migrateExercises';
-import './scripts/verifyBeforeCleanup';
-import './scripts/cleanupOldStructure';
-import './scripts/resetDatabasePartial';
-import './scripts/resetDatabaseTotal';
-import './scripts/cleanupModulesCollections';
-import './utils/migrateProgramStatus';
+// Scripts de migration obsolètes supprimés (archivés dans /scripts-archive)
+// TODO: Migrer les utilitaires vers Supabase si nécessaire
+// import './utils/migrateProgramStatus';
+
 import Sidebar, { SIDEBAR_WIDTH, SIDEBAR_WIDTH_COLLAPSED } from "./components/Sidebar";
 import { useState, useEffect } from "react";
 
@@ -36,10 +30,9 @@ import SuperAdminSettings from "./pages/superadmin/SuperAdminSettings";
 import Dashboard from "./pages/Dashboard";
 import AdminPrograms from "./pages/AdminPrograms";
 import AdminProgramDetail from "./pages/AdminProgramDetail";
-import AuditPage from "./pages/admin/AuditPage";
+// import AuditPage from "./pages/admin/AuditPage"; // SUPPRIMÉ - Page de migration obsolète
 import CreateTestExercises from "./pages/admin/CreateTestExercises";
-import AdminUsers from "./pages/AdminUsers";
-import MigrationPage from "./pages/admin/MigrationPage";
+// import AdminUsers from "./pages/AdminUsers"; // SUPPRIMÉ - Page legacy de test
 import EmployeeDetailPage from "./pages/admin/EmployeeDetailPage";
 
 // ✅ Nouvelle page Teachizy-like
@@ -47,15 +40,7 @@ import LessonEditorPage from "./pages/LessonEditorPage";
 
 // ✅ Builder d'exercices
 import ExerciseEditorPage from "./pages/admin/ExerciseEditorPage";
-import ExerciseEditorPageTemp from "./pages/admin/ExerciseEditorPageTemp";
 import ExerciseEditorPageSupabase from "./pages/admin/ExerciseEditorPageSupabase";
-
-// ✅ Page temporaire de nettoyage Firebase
-import CleanupPage from "./pages/CleanupPage";
-
-// ✅ Page de test Supabase Auth
-import SupabaseTest from "./pages/SupabaseTest";
-import SupabaseRLSTest from "./pages/SupabaseRLSTest";
 
 // Pages Apprenant - V2
 import ApprenantLayout from './components/apprenant/ApprenantLayout';
@@ -64,15 +49,6 @@ import ApprenantProgramDetail from './pages/apprenant/ApprenantProgramDetail';
 import ApprenantChapterDetail from './pages/apprenant/ApprenantChapterDetail';
 import ApprenantLessonViewer from './pages/apprenant/ApprenantLessonViewer';
 import ApprenantExerciseView from './pages/apprenant/ApprenantExerciseView';
-import ApprenantExercises from './pages/apprenant/ApprenantExercises';
-import ApprenantExercisesResults from './pages/apprenant/ApprenantExercisesResults';
-import ApprenantChapterEvaluation from './pages/apprenant/ApprenantChapterEvaluation';
-import ApprenantChapterEvaluationResults from './pages/apprenant/ApprenantChapterEvaluationResults';
-import ApprenantProgramEvaluation from './pages/apprenant/ApprenantProgramEvaluation';
-import ApprenantProgramEvaluationResults from './pages/apprenant/ApprenantProgramEvaluationResults';
-import ApprenantHistorique from './pages/apprenant/ApprenantHistorique';
-import ApprenantBadges from './pages/apprenant/ApprenantBadges';
-import ExerciseDebugPage from './pages/apprenant/ExerciseDebugPage';
 import EvaluationView from './pages/apprenant/EvaluationView';
 
 function AppContent() {
@@ -166,16 +142,10 @@ function AppContent() {
         }}
       >
         <Routes>
-          {/* Toutes tes routes existantes... */}
+          {/* Routes principales */}
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<RegisterPage />} />
-          
-          {/* ✅ Page de test Supabase Auth */}
-          <Route path="/supabase-test" element={<SupabaseTest />} />
-          
-          {/* ✅ Page de test RLS Supabase */}
-          <Route path="/supabase-rls-test" element={<SupabaseRLSTest />} />
 
           {/* Routes Super Admin avec layout spécifique */}
           <Route
@@ -217,14 +187,7 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/admin/audit"
-            element={
-              <ProtectedRoute>
-                <AuditPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Route /admin/audit supprimée - Page de migration obsolète */}
           <Route
             path="/admin/create-test-exercises"
             element={
@@ -262,7 +225,7 @@ function AppContent() {
             }
           />
 
-          {/* ✅ Éditeur d'exercice temporaire Supabase */}
+          {/* ✅ Éditeur d'exercice Supabase */}
           <Route
             path="/admin/exercise/:exerciseId"
             element={
@@ -272,37 +235,12 @@ function AppContent() {
             }
           />
 
-          {/* ✅ Page temporaire de nettoyage Firebase */}
-          <Route
-            path="/admin/cleanup"
-            element={
-              <ProtectedRoute>
-                <CleanupPage />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin/users"
-            element={
-              <ProtectedRoute>
-                <AdminUsers />
-              </ProtectedRoute>
-            }
-          />
+          {/* Route /admin/users supprimée - Page legacy de test */}
           <Route
             path="/admin/employees/:employeeId"
             element={
               <ProtectedRoute>
                 <EmployeeDetailPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/migration"
-            element={
-              <ProtectedRoute>
-                <MigrationPage />
               </ProtectedRoute>
             }
           />
@@ -329,55 +267,6 @@ function AppContent() {
               </ProtectedRoute>
             } />
             
-            {/* ✅ Exercices d'un chapitre */}
-            <Route path="programs/:programId/chapters/:chapterId/exercises" element={
-              <ProtectedRoute>
-                <ApprenantExercises />
-              </ProtectedRoute>
-            } />
-            
-            {/* 🔍 DEBUG exercices */}
-            <Route path="programs/:programId/chapters/:chapterId/exercises/debug" element={
-              <ProtectedRoute>
-                <ExerciseDebugPage />
-              </ProtectedRoute>
-            } />
-            
-            {/* ✅ Résultats des exercices */}
-            <Route path="programs/:programId/chapters/:chapterId/exercises/results" element={
-              <ProtectedRoute>
-                <ApprenantExercisesResults />
-              </ProtectedRoute>
-            } />
-            
-            {/* 🏆 Évaluation complète du chapitre */}
-            <Route path="evaluation/:programId/:chapterId" element={
-              <ProtectedRoute>
-                <ApprenantChapterEvaluation />
-              </ProtectedRoute>
-            } />
-            
-            {/* 🏆 Résultats évaluation chapitre */}
-            <Route path="evaluation/:programId/:chapterId/results" element={
-              <ProtectedRoute>
-                <ApprenantChapterEvaluationResults />
-              </ProtectedRoute>
-            } />
-            
-            {/* 🏆 Évaluation complète du PROGRAMME */}
-            <Route path="program-evaluation/:programId" element={
-              <ProtectedRoute>
-                <ApprenantProgramEvaluation />
-              </ProtectedRoute>
-            } />
-            
-            {/* 🏆 Résultats évaluation PROGRAMME */}
-            <Route path="program-evaluation/:programId/results" element={
-              <ProtectedRoute>
-                <ApprenantProgramEvaluationResults />
-              </ProtectedRoute>
-            } />
-            
             {/* ✅ Lecteur de leçon */}
             <Route path="programs/:programId/chapters/:chapterId/lessons/:lessonId" element={
               <ProtectedRoute>
@@ -399,20 +288,6 @@ function AppContent() {
               </ProtectedRoute>
             } />
             
-            {/* 📊 Historique des tentatives */}
-            <Route path="historique" element={
-              <ProtectedRoute>
-                <ApprenantHistorique />
-              </ProtectedRoute>
-            } />
-            
-            {/* 🏆 Badges et gamification */}
-            <Route path="badges" element={
-              <ProtectedRoute>
-                <ApprenantBadges />
-              </ProtectedRoute>
-            } />
-            
             <Route index element={<Navigate to="dashboard" replace />} />
           </Route>
 
@@ -430,15 +305,13 @@ function AppContent() {
 
 function App() {
   return (
-    <AuthProvider>
-      <SupabaseAuthProvider>
-        <ToastProvider>
-          <Router>
-            <AppContent />
-          </Router>
-        </ToastProvider>
-      </SupabaseAuthProvider>
-    </AuthProvider>
+    <SupabaseAuthProvider>
+      <ToastProvider>
+        <Router>
+          <AppContent />
+        </Router>
+      </ToastProvider>
+    </SupabaseAuthProvider>
   );
 }
 

@@ -1,7 +1,8 @@
+// TODO: Migrer vers Supabase
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, updateDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase';
+// import { doc, getDoc, updateDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+// import { db } from '../../firebase';
 import { useAuth } from '../../context/AuthContext';
 import { ArrowLeft, User, Mail, Briefcase, FileText, Shield, Calendar, Eye, MoreVertical, Plus, Check } from 'lucide-react';
 

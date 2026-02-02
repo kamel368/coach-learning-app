@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp, collection } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+// TODO: Migrer vers Supabase Auth
+// import { createUserWithEmailAndPassword } from 'firebase/auth';
+// import { doc, setDoc, serverTimestamp, collection } from 'firebase/firestore';
+// import { auth, db } from '../firebase';
 import { GraduationCap, Building2, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function RegisterPage() {

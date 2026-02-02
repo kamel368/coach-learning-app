@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react';
-import { 
-  getUserGamification, 
-  createUserGamification, 
-  addXP,
-  incrementStat,
-  addBadge
-} from '../services/userDataService';
+// Firebase imports - OBSOLÈTE - Hook gamification désactivé (à migrer vers Supabase)
+// import { 
+//   getUserGamification, 
+//   createUserGamification, 
+//   addXP,
+//   incrementStat,
+//   addBadge
+// } from '../services/userDataService';
 import { useAuth } from '../context/AuthContext';
-import { doc, updateDoc, arrayUnion, increment } from 'firebase/firestore';
-import { db } from '../firebase';
+// import { doc, updateDoc, arrayUnion, increment } from 'firebase/firestore';
+// import { db } from '../firebase';
 import { useToast } from '../contexts/ToastContext';
 
 // Configuration XP

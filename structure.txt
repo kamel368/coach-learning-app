@@ -1,0 +1,17 @@
+assignmentService.js
+lessonsService.js
+progressionService.js
+supabase
+userDataService.js
+
+src/services/supabase:
+assignments.js
+categories.js
+chapters.js
+evaluationResults.js
+evaluations.js
+exerciseHistory.js
+exercises.js
+lessons.js
+programs.js
+progress.js

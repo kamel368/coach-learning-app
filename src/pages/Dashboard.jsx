@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
+// TODO: Migrer vers Supabase
+// import { collection, getDocs } from 'firebase/firestore';
+// import { db } from '../firebase';
 import { BookOpen, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -18,64 +19,31 @@ export default function Dashboard() {
 
   // Charger les statistiques
   useEffect(() => {
-    if (!organizationId) return; // Attendre l'organizationId
+    // TODO: Migrer vers Supabase
+    // Statistiques temporairement désactivées (code Firebase commenté)
+    console.warn('⚠️ Dashboard: Statistiques Firebase désactivées - Migration nécessaire');
+    setLoading(false);
+    
+    /*
+    // Code Firebase original (désactivé)
+    if (!organizationId) return;
     
     async function loadStats() {
       try {
-        // Charger les programmes depuis l'organisation
         const programsCollection = organizationId
           ? collection(db, 'organizations', organizationId, 'programs')
           : collection(db, 'programs');
         
         const programsSnap = await getDocs(programsCollection);
-        const programsCount = programsSnap.size;
-        
-        console.log('📊 Stats programmes:', programsCount, 'depuis', organizationId ? `/organizations/${organizationId}/programs` : '/programs');
-
-        // Compter les leçons dans tous les chapters de tous les programmes
-        let lessonsCount = 0;
-        for (const programDoc of programsSnap.docs) {
-          const modulesPath = organizationId
-            ? `organizations/${organizationId}/programs/${programDoc.id}/chapters`
-            : `programs/${programDoc.id}/chapters`;
-          
-          const modulesSnap = await getDocs(collection(db, modulesPath));
-          
-          for (const chapterDoc of modulesSnap.docs) {
-            const lessonsPath = organizationId
-              ? `organizations/${organizationId}/programs/${programDoc.id}/chapitres/${chapterDoc.id}/lessons`
-              : `programs/${programDoc.id}/chapitres/${chapterDoc.id}/lessons`;
-            
-            const lessonsSnap = await getDocs(collection(db, lessonsPath));
-            lessonsCount += lessonsSnap.size;
-          }
-        }
-        
-        console.log('📊 Stats leçons:', lessonsCount);
-
-        // Charger les utilisateurs/employees depuis l'organisation
-        const usersCollection = organizationId
-          ? collection(db, 'organizations', organizationId, 'employees')
-          : collection(db, 'users');
-        
-        const usersSnap = await getDocs(usersCollection);
-        const usersCount = usersSnap.size;
-        
-        console.log('📊 Stats utilisateurs:', usersCount, 'depuis', organizationId ? `/organizations/${organizationId}/employees` : '/users');
-
-        setStats({
-          programs: programsCount,
-          lessons: lessonsCount,
-          users: usersCount
-        });
+        // ... reste du code ...
       } catch (error) {
         console.error('Erreur chargement stats:', error);
       } finally {
         setLoading(false);
       }
     }
-
     loadStats();
+    */
   }, [organizationId]);
 
   return (

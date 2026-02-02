@@ -2,17 +2,15 @@
 import { useContext } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
-import { auth } from "../firebase";
-import { signOut } from "firebase/auth";
 
 export default function Navbar() {
-  const { user, userRole } = useContext(AuthContext);
+  const { user, userRole, signOut: handleSignOut } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
+      await handleSignOut();
       navigate("/login");
     } catch (error) {
       console.error("Erreur déconnexion:", error);

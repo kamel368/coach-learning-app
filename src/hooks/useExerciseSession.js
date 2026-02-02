@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
-import { db } from '../firebase';
+// TODO: Migrer vers Supabase
+// import { db } from '../firebase';
 
 /**
  * Hook pour gérer une session d'exercices côté apprenant

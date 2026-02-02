@@ -2,16 +2,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { db } from "../firebase";
-import {
-  collection,
-  getDocs,
-  addDoc,
-  deleteDoc,
-  doc,
-  updateDoc,
-  Timestamp,
-} from "firebase/firestore";
 import { 
   Plus, 
   Eye,
@@ -32,7 +22,7 @@ import {
   Laptop,
   ListTree,
 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+// import { useAuth } from "../context/AuthContext"; // ❌ Firebase - Obsolète
 import { getPrograms as getSupabasePrograms, createProgram as createSupabaseProgram } from '../services/supabase/programs';
 import { getCategories as getSupabaseCategories } from '../services/supabase/categories';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
@@ -46,11 +36,11 @@ const statusLabels = {
 
 export default function AdminPrograms() {
   const navigate = useNavigate();
-  const { user, organizationId } = useAuth();
+  // const { user, organizationId } = useAuth(); // ❌ Firebase - commenté
 
-  // ✅ États pour le toggle Firebase/Supabase
-  const [useSupabase, setUseSupabase] = useState(false); // false = Firebase, true = Supabase
+  // États Supabase
   const { organizationId: supabaseOrgId } = useSupabaseAuth();
+  const useSupabase = true; // ✅ Toujours Supabase maintenant
 
   const [programs, setPrograms] = useState([]);
   const [categories, setCategories] = useState([]); // catégories
@@ -86,11 +76,17 @@ export default function AdminPrograms() {
   // Fonction pour compter les chapitres d'un programme
   const fetchChaptersCount = async (programId) => {
     try {
+      // TODO: Migrer vers Supabase
+      // Temporairement désactivé - retourne 0
+      console.warn('fetchChaptersCount: Fonction Firebase désactivée');
+      return 0;
+      /*
       const modulesRef = organizationId
         ? collection(db, "organizations", organizationId, "programs", programId, "chapitres")
         : collection(db, "programs", programId, "chapitres");
       const modulesSnap = await getDocs(modulesRef);
       return modulesSnap.size; // Nombre de documents
+      */
     } catch (err) {
       console.error(`Erreur comptage chapitres pour ${programId}:`, err);
       return 0;
@@ -99,34 +95,27 @@ export default function AdminPrograms() {
 
   // Charger programmes + rôles métier + compteurs chapitres
   useEffect(() => {
-    if (useSupabase) {
-      // Mode Supabase : attendre supabaseOrgId
-      if (supabaseOrgId) {
-        fetchData();
-      }
-    } else {
-      // Mode Firebase : attendre organizationId
-      if (organizationId) {
-        fetchData();
-      }
+    // Mode Supabase uniquement
+    if (supabaseOrgId) {
+      fetchData();
     }
-  }, [organizationId, supabaseOrgId, useSupabase]); // Ajouter useSupabase aux dépendances
+  }, [supabaseOrgId]);
     
   const fetchData = async () => {
     try {
       setLoadingList(true);
       setError("");
 
-      // ========== MODE SUPABASE ==========
-      if (useSupabase) {
-        console.log('🔷 [AdminPrograms] Chargement depuis SUPABASE');
-        
-        if (!supabaseOrgId) {
-          console.error('❌ Pas d\'organization_id Supabase');
-          setError("Organization ID manquant (Supabase)");
-          setLoadingList(false);
-          return;
-        }
+      // ========== MODE SUPABASE UNIQUEMENT ==========
+      // Suppression du code Firebase pour éviter les erreurs 404
+      console.log('🔷 [AdminPrograms] Chargement depuis SUPABASE');
+      
+      if (!supabaseOrgId) {
+        console.error('❌ Pas d\'organization_id Supabase');
+        setError("Organization ID manquant (Supabase)");
+        setLoadingList(false);
+        return;
+      }
 
         // Charger programmes depuis Supabase
         const { data: supabasePrograms, error: progError } = await getSupabasePrograms(supabaseOrgId);
@@ -183,66 +172,6 @@ export default function AdminPrograms() {
         }, {});
         
         setChaptersCount(countsMap);
-
-      } 
-      // ========== MODE FIREBASE (code existant) ==========
-      else {
-        console.log('🔥 [AdminPrograms] Chargement depuis FIREBASE');
-        
-        if (!organizationId) {
-          console.error('❌ Pas d\'organizationId Firebase');
-          setLoadingList(false);
-          return;
-        }
-
-        // CODE FIREBASE EXISTANT (ne pas modifier)
-        let progSnap;
-        if (organizationId) {
-          // Nouvelle structure : /organizations/{orgId}/programs
-          progSnap = await getDocs(collection(db, "organizations", organizationId, "programs"));
-          console.log('📚 Programmes chargés depuis /organizations/' + organizationId + '/programs');
-        } else {
-          // Fallback ancienne structure (ne devrait plus arriver)
-          progSnap = await getDocs(collection(db, "programs"));
-          console.log('⚠️ Fallback: Programmes chargés depuis /programs (pas d\'organizationId)');
-        }
-        
-        const progList = progSnap.docs.map((d) => ({
-          id: d.id,
-          ...d.data(),
-        }));
-        setPrograms(progList);
-
-        // Charger les catégories depuis l'organisation de l'utilisateur
-        let catSnap;
-        if (organizationId) {
-          catSnap = await getDocs(collection(db, "organizations", organizationId, "categories"));
-          console.log('📂 Catégories depuis /organizations/' + organizationId + '/categories');
-        } else {
-          catSnap = await getDocs(collection(db, "categories"));
-          console.log('⚠️ Fallback: Catégories depuis /categories');
-        }
-        
-        const catList = catSnap.docs.map((d) => ({
-          id: d.id,
-          ...d.data(),
-        }));
-        setCategories(catList);
-
-        // Charger les compteurs de chapitres
-        const countsPromises = progList.map(async (prog) => {
-          const count = await fetchChaptersCount(prog.id);
-          return { id: prog.id, count };
-        });
-        
-        const countsResults = await Promise.all(countsPromises);
-        const countsMap = countsResults.reduce((acc, { id, count }) => {
-          acc[id] = count;
-          return acc;
-        }, {});
-        
-        setChaptersCount(countsMap);
-      }
 
     } catch (err) {
       console.error('❌ Erreur fetchData:', err);
@@ -2003,49 +1932,31 @@ export default function AdminPrograms() {
           </button>
         </div>
 
-        {/* Toggle Firebase/Supabase */}
+        {/* Badge Supabase */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
           gap: 12,
           padding: '12px 16px',
-          background: useSupabase ? '#e7f3ff' : '#fff5e6',
+          background: '#e7f3ff',
           borderRadius: 8,
           marginTop: 20,
           marginBottom: 20,
-          border: `2px solid ${useSupabase ? '#3b82f6' : '#f59e0b'}`
+          border: '2px solid #3b82f6'
         }}>
           <div style={{
             fontSize: 24,
           }}>
-            {useSupabase ? '🔷' : '🔥'}
+            🔷
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
-              Source de données : {useSupabase ? 'Supabase (PostgreSQL)' : 'Firebase (Firestore)'}
+              Source de données : Supabase (PostgreSQL)
             </div>
             <div style={{ fontSize: 12, color: '#666' }}>
-              {useSupabase 
-                ? `Organisation: ${supabaseOrgId || 'Non connecté'}` 
-                : `Organisation: ${organizationId || 'Chargement...'}`
-              }
+              Organisation: {supabaseOrgId || 'Non connecté'}
             </div>
           </div>
-          <button
-            onClick={() => setUseSupabase(!useSupabase)}
-            style={{
-              padding: '8px 16px',
-              background: useSupabase ? '#3b82f6' : '#f59e0b',
-              color: 'white',
-              border: 'none',
-              borderRadius: 6,
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 14
-            }}
-          >
-            Basculer vers {useSupabase ? 'Firebase' : 'Supabase'}
-          </button>
         </div>
 
         {error && <div className="error-message">{error}</div>}

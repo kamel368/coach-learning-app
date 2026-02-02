@@ -1,8 +1,9 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
-import { db, auth } from '../../firebase';
-import { getAllUserProgress, calculateGlobalProgress, getUserAssignedProgramsWithDetails } from '../../services/progressionService';
+// Firebase imports - OBSOLÈTE - Migration Supabase complète
+// import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
+// import { db, auth } from '../../firebase';
+// import { getAllUserProgress, calculateGlobalProgress, getUserAssignedProgramsWithDetails } from '../../services/progressionService';
 import { BookOpen, TrendingUp, ArrowRight, Clock, CheckCircle2, Zap, Flame, Trophy, Award, ChevronRight } from 'lucide-react';
 import { apprenantTheme, cardStyles, buttonStyles } from '../../styles/apprenantTheme';
 import { useGamification, LEVELS, BADGES_CONFIG } from '../../hooks/useGamification';

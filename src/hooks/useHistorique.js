@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { collection, getDocs, doc, getDoc, query, orderBy, limit, where } from 'firebase/firestore';
-import { db } from '../firebase';
+// TODO: Migrer vers Supabase
+// import { db } from '../firebase';
 
 // Utilitaire pour timer compatible React StrictMode
 const safeTimer = {

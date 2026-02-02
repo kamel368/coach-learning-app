@@ -10,20 +10,20 @@ export const SupabaseAuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true)
 
   // Récupérer les données utilisateur depuis public.users
-  const fetchUserData = async (userId) => {
+  const fetchUserData = async (userEmail) => {
     try {
-      console.log('[Supabase Auth] 🔍 Starting fetchUserData for:', userId)
+      console.log('[Supabase Auth] 🔍 Starting fetchUserData for:', userEmail)
       
       // Créer une Promise avec timeout
       const timeoutPromise = new Promise((_, reject) => 
         setTimeout(() => reject(new Error('Timeout après 5 secondes')), 5000)
       )
       
-      // Créer la requête SANS .single()
+      // Créer la requête SANS .single() - Chercher par EMAIL
       const queryPromise = supabase
         .from('users')
         .select('*')
-        .eq('id', userId)
+        .eq('email', userEmail)
       
       console.log('[Supabase Auth] 🔍 Executing query with 5s timeout...')
       
@@ -70,7 +70,7 @@ export const SupabaseAuthProvider = ({ children }) => {
       
       if (session?.user) {
         setUser(session.user)
-        const data = await fetchUserData(session.user.id)
+        const data = await fetchUserData(session.user.email)
         if (data) {
           setUserData(data)
           setOrganizationId(data.organization_id)
@@ -86,7 +86,7 @@ export const SupabaseAuthProvider = ({ children }) => {
         
         if (session?.user) {
           setUser(session.user)
-          const data = await fetchUserData(session.user.id)
+          const data = await fetchUserData(session.user.email)
           if (data) {
             setUserData(data)
             setOrganizationId(data.organization_id)

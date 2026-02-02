@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword 
-} from 'firebase/auth';
-import { auth } from '../firebase';
+// TODO: Migrer vers Supabase Auth
+// import { 
+//   createUserWithEmailAndPassword, 
+//   signInWithEmailAndPassword 
+// } from 'firebase/auth';
+// import { auth } from '../firebase';
 
 const AuthForm = () => {
   const [mode, setMode] = useState('login');

@@ -1,8 +1,9 @@
+// TODO: Migrer vers Supabase (doublon de ExerciseEditorPageSupabase)
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Undo2, Redo2, GripVertical, Trash2, ChevronUp, ChevronDown, BookOpen, CreditCard, CheckCircle2, Circle, ListChecks, ArrowUpDown, Target, Link2, FileText, Package } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+// import { doc, getDoc } from 'firebase/firestore';
+// import { db } from '../../firebase';
 import { useExerciseEditor } from '../../hooks/useExerciseEditor';
 import { useAuth } from '../../context/AuthContext';
 import FlashcardBlockEditor from '../../components/exercises/blocks/FlashcardBlockEditor';

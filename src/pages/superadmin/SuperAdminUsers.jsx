@@ -1,6 +1,7 @@
+// TODO: Migrer vers Supabase
 import { useState, useEffect } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../../firebase';
+// import { collection, getDocs } from 'firebase/firestore';
+// import { db } from '../../firebase';
 import { Users, Search } from 'lucide-react';
 
 export default function SuperAdminUsers() {

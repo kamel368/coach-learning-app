@@ -1,43 +1,38 @@
 import { Outlet, useNavigate, NavLink } from 'react-router-dom';
-import { auth } from '../../firebase';
 import { useState, useEffect } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
 import { Menu, X, BookOpen, User, LogOut, BarChart3, Zap, Flame, Eye } from 'lucide-react';
 import { apprenantTheme } from '../../styles/apprenantTheme';
 import { useGamification } from '../../hooks/useGamification';
 import { useAuth } from '../../context/AuthContext';
+import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 
 export default function ApprenantLayout() {
   const navigate = useNavigate();
   const [userName, setUserName] = useState('Apprenant');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const user = auth.currentUser;
+  const { user, signOut } = useSupabaseAuth();
   const { viewAsUserId, disableViewAs } = useAuth();
   
   // 🎮 GAMIFICATION : Charger les données XP et streak
-  const { gamificationData, currentLevel, loading: gamifLoading } = useGamification(user?.uid);
+  const { gamificationData, currentLevel, loading: gamifLoading } = useGamification(user?.id);
 
   useEffect(() => {
     async function loadUserName() {
       try {
-        const user = auth.currentUser;
         if (user) {
-          const userDoc = await getDoc(doc(db, 'users', user.uid));
-          if (userDoc.exists()) {
-            setUserName(userDoc.data().displayName || userDoc.data().name || 'Apprenant');
-          }
+          // Le nom d'utilisateur est déjà disponible dans user.user_metadata ou user.email
+          setUserName(user.user_metadata?.display_name || user.email?.split('@')[0] || 'Apprenant');
         }
       } catch (error) {
         console.error('Erreur chargement nom utilisateur:', error);
       }
     }
     loadUserName();
-  }, []);
+  }, [user]);
 
   async function handleLogout() {
     try {
-      await auth.signOut();
+      await signOut();
       navigate('/login');
     } catch (error) {
       console.error('Erreur déconnexion:', error);
@@ -222,7 +217,8 @@ export default function ApprenantLayout() {
                 <span>Mes programmes</span>
               </NavLink>
 
-              <NavLink
+              {/* TODO: Réactiver quand Historique sera implémenté */}
+              {/* <NavLink
                 to="/apprenant/historique"
                 style={({ isActive }) => ({
                   fontSize: apprenantTheme.fontSize.sm,
@@ -240,10 +236,10 @@ export default function ApprenantLayout() {
               >
                 <BarChart3 size={16} />
                 <span>Historique</span>
-              </NavLink>
+              </NavLink> */}
 
-              {/* 🎮 WIDGET XP/STREAK */}
-              {!gamifLoading && gamificationData && (
+              {/* 🎮 WIDGET XP/STREAK - TODO: Réactiver quand Badges sera implémenté */}
+              {/* {!gamifLoading && gamificationData && (
                 <div 
                   onClick={() => navigate('/apprenant/badges')}
                   style={{
@@ -267,7 +263,6 @@ export default function ApprenantLayout() {
                     e.currentTarget.style.boxShadow = 'none';
                   }}
                 >
-                  {/* XP */}
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -309,14 +304,12 @@ export default function ApprenantLayout() {
                     </div>
                   </div>
 
-                  {/* Séparateur */}
                   <div style={{
                     width: '1px',
                     height: '24px',
                     background: apprenantTheme.colors.border
                   }} />
 
-                  {/* Streak */}
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -358,7 +351,6 @@ export default function ApprenantLayout() {
                     </div>
                   </div>
 
-                  {/* Level badge (optionnel, compact) */}
                   <div style={{
                     padding: '3px 8px',
                     borderRadius: apprenantTheme.radius.base,
@@ -372,7 +364,7 @@ export default function ApprenantLayout() {
                     Niv. {currentLevel?.level || 1}
                   </div>
                 </div>
-              )}
+              )} */}
 
               <div style={{
                 display: 'flex',
@@ -524,8 +516,8 @@ export default function ApprenantLayout() {
                 </div>
               </div>
 
-              {/* 🎮 WIDGET XP/STREAK (Mobile) */}
-              {!gamifLoading && gamificationData && (
+              {/* 🎮 WIDGET XP/STREAK (Mobile) - TODO: Réactiver quand Badges sera implémenté */}
+              {/* {!gamifLoading && gamificationData && (
                 <div 
                   onClick={() => {
                     setMobileMenuOpen(false);
@@ -547,7 +539,6 @@ export default function ApprenantLayout() {
                     justifyContent: 'space-around',
                     gap: '16px'
                   }}>
-                    {/* XP */}
                     <div style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -591,7 +582,6 @@ export default function ApprenantLayout() {
                       </div>
                     </div>
 
-                    {/* Séparateur */}
                     <div style={{
                       width: '2px',
                       height: '60px',
@@ -599,7 +589,6 @@ export default function ApprenantLayout() {
                       borderRadius: '2px'
                     }} />
 
-                    {/* Streak */}
                     <div style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -643,7 +632,6 @@ export default function ApprenantLayout() {
                       </div>
                     </div>
 
-                    {/* Séparateur */}
                     <div style={{
                       width: '2px',
                       height: '60px',
@@ -651,7 +639,6 @@ export default function ApprenantLayout() {
                       borderRadius: '2px'
                     }} />
 
-                    {/* Level */}
                     <div style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -695,7 +682,6 @@ export default function ApprenantLayout() {
                     </div>
                   </div>
 
-                  {/* Lien "Voir mes badges" */}
                   <div style={{
                     marginTop: '12px',
                     padding: '8px',
@@ -708,7 +694,7 @@ export default function ApprenantLayout() {
                     Touche pour voir mes badges →
                   </div>
                 </div>
-              )}
+              )} */}
 
               {/* Navigation */}
               <div style={{
@@ -738,7 +724,8 @@ export default function ApprenantLayout() {
                   <span>Mes programmes</span>
                 </NavLink>
 
-                <NavLink
+                {/* TODO: Réactiver quand Historique sera implémenté */}
+                {/* <NavLink
                   to="/apprenant/historique"
                   onClick={() => setMobileMenuOpen(false)}
                   style={({ isActive }) => ({
@@ -757,7 +744,7 @@ export default function ApprenantLayout() {
                 >
                   <BarChart3 size={20} />
                   <span>Historique</span>
-                </NavLink>
+                </NavLink> */}
 
                 <button
                   onClick={() => {

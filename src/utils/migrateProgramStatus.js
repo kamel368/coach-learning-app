@@ -1,4 +1,5 @@
-import { db } from '../firebase';
+// TODO: Migrer vers Supabase ou supprimer (utilitaire de migration)
+// import { db } from '../firebase';
 import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
 
 /**

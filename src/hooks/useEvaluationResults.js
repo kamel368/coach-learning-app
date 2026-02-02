@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { 
-  saveEvaluationResult, 
-  getEvaluationResults,
-  getAllUserEvaluationResults
-} from '../services/userDataService';
+// Firebase imports - OBSOLÈTE - Hook désactivé (migration Supabase nécessaire)
+// import { 
+//   saveEvaluationResult, 
+//   getEvaluationResults,
+//   getAllUserEvaluationResults
+// } from '../services/userDataService';
 import { useAuth } from '../context/AuthContext';
 
 /**

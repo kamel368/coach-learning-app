@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
-import { saveEvaluationResult } from '../services/userDataService';
+// Firebase imports - OBSOLÈTE - Hook désactivé (migration Supabase nécessaire)
+// import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
+// import { db } from '../firebase';
+// import { saveEvaluationResult } from '../services/userDataService';
 
 /**
  * Hook pour gérer une évaluation complète de chapitre

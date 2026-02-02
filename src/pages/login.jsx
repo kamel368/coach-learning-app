@@ -1,9 +1,7 @@
 // src/pages/login.jsx
 import { useState } from "react";
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
-import { auth, db } from "../firebase";
 import { useNavigate, Link } from "react-router-dom";
-import { doc, getDoc } from "firebase/firestore";
+import { supabase } from "../lib/supabase";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -20,35 +18,49 @@ export default function Login() {
     setLoading(true);
 
     try {
-      // 1. Connexion Firebase Auth
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const firebaseUser = userCredential.user;
+      console.log('🔐 Tentative de connexion:', email);
 
-      // 2. Vérifier si Super Admin EN PREMIER (priorité absolue)
-      const superAdminDoc = await getDoc(doc(db, "platformAdmins", firebaseUser.uid));
-      
-      if (superAdminDoc.exists() && superAdminDoc.data().role === "superadmin") {
-        console.log("🛡️ Super Admin détecté, redirection vers /superadmin/dashboard");
-        navigate("/superadmin/dashboard");
-        return;
+      // 1. Connexion avec Supabase Auth
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password: password
+      });
+
+      if (error) {
+        console.error('❌ Erreur connexion:', error);
+        throw error;
       }
 
-      // 3. Sinon, charger le rôle depuis Firestore
-      const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
-      const userRole = userDoc.exists() ? userDoc.data().role : "learner";
+      console.log('✅ Connexion réussie:', data.user.email);
 
-      // 4. Rediriger selon le rôle
-      console.log("🔄 Redirection utilisateur - Rôle:", userRole);
-      if (userRole === "admin" || userRole === "trainer") {
-        console.log("→ Redirection vers /admin");
-        navigate("/admin");
+      // 2. Charger les données utilisateur PAR EMAIL (l'ID Auth peut différer de l'ID users)
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('id, role, organization_id, full_name')
+        .eq('email', data.user.email)
+        .single();
+
+      if (userError) {
+        console.error('❌ Erreur chargement profil:', userError);
+        throw userError;
+      }
+
+      console.log('✅ Profil chargé:', userData.role, '-', userData.full_name);
+
+      // 3. Redirection selon le rôle
+      if (userData.role === 'super_admin') {
+        console.log('🛡️ Super Admin détecté → /superadmin/dashboard');
+        navigate('/superadmin/dashboard');
+      } else if (userData.role === 'entity_admin' || userData.role === 'trainer') {
+        console.log('👔 Admin/Trainer détecté → /admin');
+        navigate('/admin');
       } else {
-        console.log("→ Redirection vers /apprenant/dashboard");
-        navigate("/apprenant/dashboard");
+        console.log('🎓 Apprenant détecté → /apprenant/dashboard');
+        navigate('/apprenant/dashboard');
       }
     } catch (err) {
-      console.error(err);
-      setError("Email ou mot de passe incorrect.");
+      console.error('❌ Erreur login:', err);
+      setError(err.message || "Email ou mot de passe incorrect.");
       setLoading(false);
     }
   };
@@ -63,12 +75,23 @@ export default function Login() {
     setResetMessage("");
 
     try {
-      await sendPasswordResetEmail(auth, email);
+      console.log('📧 Envoi email réinitialisation à:', email);
+      
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+
+      if (error) {
+        console.error('❌ Erreur envoi email:', error);
+        throw error;
+      }
+
+      console.log('✅ Email de réinitialisation envoyé');
       setResetMessage(
         "Email de réinitialisation envoyé ! Vérifie ta boîte mail (et les spams)."
       );
     } catch (err) {
-      console.error(err);
+      console.error('❌ Erreur réinitialisation:', err);
       setError("Impossible d'envoyer l'email. Vérifie que l'adresse est correcte.");
     }
   };
