@@ -5,7 +5,8 @@ import { useState, useEffect } from 'react';
 // import { doc, getDoc } from 'firebase/firestore';
 // import { db } from '../../firebase';
 import { useExerciseEditor } from '../../hooks/useExerciseEditor';
-import { useAuth } from '../../context/AuthContext';
+// import { useAuth } from '../../context/AuthContext'; // ❌ Firebase - Obsolète
+import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import FlashcardBlockEditor from '../../components/exercises/blocks/FlashcardBlockEditor';
 import TrueFalseBlockEditor from '../../components/exercises/blocks/TrueFalseBlockEditor';
 import QCMBlockEditor from '../../components/exercises/blocks/QCMBlockEditor';
@@ -37,7 +38,9 @@ const BLOCK_LABELS = {
 export default function ExerciseEditorPage() {
   const { programId, chapterId } = useParams();
   const navigate = useNavigate();
-  const { organizationId } = useAuth();
+  // const { organizationId } = useAuth(); // ❌ Firebase - Obsolète
+  const { userData } = useSupabaseAuth();
+  const organizationId = userData?.organization_id;
   
   // ✅ CORRECTION: Passer organizationId au hook
   const {

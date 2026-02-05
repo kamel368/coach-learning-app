@@ -2,8 +2,8 @@ import { Outlet, useNavigate, NavLink } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { Menu, X, BookOpen, User, LogOut, BarChart3, Zap, Flame, Eye } from 'lucide-react';
 import { apprenantTheme } from '../../styles/apprenantTheme';
-import { useGamification } from '../../hooks/useGamification';
-import { useAuth } from '../../context/AuthContext';
+import useGamification from '../../hooks/useGamification';
+// import { useAuth } from '../../context/AuthContext'; // ❌ Firebase - Obsolète
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 
 export default function ApprenantLayout() {
@@ -11,7 +11,11 @@ export default function ApprenantLayout() {
   const [userName, setUserName] = useState('Apprenant');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, signOut } = useSupabaseAuth();
-  const { viewAsUserId, disableViewAs } = useAuth();
+  // const { viewAsUserId, disableViewAs } = useAuth(); // ❌ Firebase - TODO: Migrer "Voir comme"
+  
+  // TODO: Réimplémenter le mode "Voir comme" avec Supabase
+  const viewAsUserId = null;  // Désactivé temporairement
+  const disableViewAs = () => {};  // Fonction vide pour éviter les erreurs
   
   // 🎮 GAMIFICATION : Charger les données XP et streak
   const { gamificationData, currentLevel, loading: gamifLoading } = useGamification(user?.id);

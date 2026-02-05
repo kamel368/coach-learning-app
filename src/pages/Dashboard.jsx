@@ -4,11 +4,15 @@ import { useEffect, useState } from 'react';
 // import { collection, getDocs } from 'firebase/firestore';
 // import { db } from '../firebase';
 import { BookOpen, Users } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+// import { useAuth } from '../context/AuthContext'; // ❌ Firebase - Obsolète
+import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { organizationId } = useAuth();
+  // const { organizationId } = useAuth(); // ❌ Firebase - Obsolète
+  const { user, userData } = useSupabaseAuth();
+  const userRole = userData?.role;
+  const organizationId = userData?.organization_id;
   
   const [stats, setStats] = useState({
     programs: 0,

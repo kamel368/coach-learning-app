@@ -6,14 +6,17 @@ import { useState, useEffect } from 'react';
 //   updateUserProgress,
 //   markLessonComplete 
 // } from '../services/userDataService';
-import { useAuth } from '../context/AuthContext';
+// import { useAuth } from '../context/AuthContext'; // ❌ Firebase - Obsolète
 
 /**
  * Hook pour gérer la progression d'un utilisateur dans un programme
  * Utilise la nouvelle structure /userProgress/{userId}__{programId}
  */
 export function useUserProgress(programId) {
-  const { user, organizationId } = useAuth();
+  // const { user, organizationId } = useAuth(); // ❌ Firebase - Obsolète
+  // TODO: Migrer vers useSupabaseAuth
+  const user = null;
+  const organizationId = null;
   const [progress, setProgress] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

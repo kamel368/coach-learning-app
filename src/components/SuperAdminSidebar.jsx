@@ -1,10 +1,12 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Building2, Users, Settings, LogOut, Shield, LayoutDashboard } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+// import { useAuth } from '../context/AuthContext'; // ❌ Firebase - Obsolète
+import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 
 export default function SuperAdminSidebar() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  // const { logout } = useAuth(); // ❌ Firebase - Obsolète
+  const { signOut: logout } = useSupabaseAuth();
 
   const handleLogout = async () => {
     try {

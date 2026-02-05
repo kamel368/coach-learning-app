@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import { getLesson, getLessonsByChapter } from '../../services/supabase/lessons';
 import { getChapter } from '../../services/supabase/chapters';
-import { markLessonCompleted } from '../../services/supabase/progress';
+import { markLessonAsCompleted } from '../../services/supabase/lessonCompletions';
 import { ArrowLeft, ChevronLeft, ChevronRight, CheckCircle } from 'lucide-react';
 import LessonContentRenderer from '../../components/LessonContentRenderer';
 
@@ -60,13 +60,14 @@ export default function ApprenantLessonViewer() {
     try {
       setMarkingComplete(true);
       
-      const { error } = await markLessonCompleted(user.id, lessonId);
+      const { error } = await markLessonAsCompleted(lessonId, user.id);
       
       if (error) {
         console.error('Erreur marquage complétion:', error);
         alert('Erreur lors du marquage de la leçon comme complétée');
       } else {
         console.log('✅ Leçon marquée comme complétée');
+        // TODO: Ajouter toast de succès si besoin
         
         // Naviguer vers la prochaine leçon ou retour au chapitre
         const currentIndex = allLessons.findIndex(l => l.id === lessonId);

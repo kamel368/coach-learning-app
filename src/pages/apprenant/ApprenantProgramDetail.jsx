@@ -3,9 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import { getPrograms } from '../../services/supabase/programs';
 import { getChaptersByProgram, countLessonsByChapter } from '../../services/supabase/chapters';
-import { calculateProgramCompletion } from '../../services/supabase/progress';
+import { calculateProgramProgress } from '../../services/supabase/lessonCompletions';
 import { supabase } from '../../lib/supabase';
 import { ArrowLeft, BookOpen, Clock, ChevronRight, CheckCircle } from 'lucide-react';
+import ProgressCircle from '../../components/ProgressCircle';
 
 export default function ApprenantProgramDetail() {
   const { programId } = useParams();
@@ -70,10 +71,34 @@ export default function ApprenantProgramDetail() {
             .eq('chapter_id', chapter.id)
             .eq('hidden', false);
           
+          // Charger les leçons du chapitre pour calculer la progression
+          const { data: lessons } = await supabase
+            .from('lessons')
+            .select('id')
+            .eq('chapter_id', chapter.id)
+            .eq('hidden', false);
+          
+          const lessonIds = lessons?.map(l => l.id) || [];
+          
+          // Charger la progression pour ce chapitre
+          let completedLessons = 0;
+          if (lessonIds.length > 0) {
+            // Charger depuis lesson_completions (la vraie table utilisée)
+            const { data: completionsData } = await supabase
+              .from('lesson_completions')
+              .select('lesson_id')
+              .eq('user_id', user.id)
+              .in('lesson_id', lessonIds);
+            
+            completedLessons = completionsData?.length || 0;
+          }
+          
           return {
             ...chapter,
             lessonsCount: count,
-            exercises: exercises || []
+            exercises: exercises || [],
+            completedLessons,
+            chapterPercentage: count > 0 ? Math.round((completedLessons / count) * 100) : 0
           };
         })
       );
@@ -82,8 +107,13 @@ export default function ApprenantProgramDetail() {
       setChapters(chaptersWithDetails);
 
       // 4. Calculer la progression globale
-      const completion = await calculateProgramCompletion(user.id, programId);
-      setProgramCompletion(completion);
+      console.log('[ApprenantProgramDetail] 📊 Calcul progression du programme...');
+      console.log('[ApprenantProgramDetail] 📊 Program ID:', programId);
+      console.log('[ApprenantProgramDetail] 📊 User ID (auth.users):', user.id);
+      const progressData = await calculateProgramProgress(programId, user.id);
+      console.log('[ApprenantProgramDetail] 📊 Progression reçue:', progressData);
+      console.log('[ApprenantProgramDetail] 📊 Percentage:', progressData.percentage);
+      setProgramCompletion(progressData.percentage);
 
       setLoading(false);
     } catch (error) {
@@ -333,81 +363,104 @@ export default function ApprenantProgramDetail() {
             flexDirection: 'column', 
             gap: 12 
           }}>
-            {chaptersWithProgress.map((chapter, index) => (
-              <div
-                key={chapter.id}
-                onClick={() => handleChapterClick(chapter.id)}
-                style={{
-                  background: 'white',
-                  borderRadius: 12,
-                  padding: 20,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 16,
-                  cursor: 'pointer',
-                  border: '2px solid transparent',
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = '#3b82f6';
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                  e.currentTarget.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.2)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'transparent';
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
-                }}
-              >
-                {/* Numéro */}
-                <div style={{
-                  width: 48,
-                  height: 48,
-                  background: '#f0f4ff',
-                  borderRadius: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 18,
-                  fontWeight: 700,
-                  color: '#3b82f6',
-                  flexShrink: 0
-                }}>
-                  {index + 1}
-                </div>
-
-                {/* Contenu */}
-                <div style={{ flex: 1 }}>
-                  <div style={{ 
-                    fontSize: 16, 
-                    fontWeight: 600, 
-                    marginBottom: 4,
-                    color: '#1a1a1a'
-                  }}>
-                    {chapter.title}
-                  </div>
-                  {chapter.description && (
-                    <div style={{ 
-                      fontSize: 14, 
-                      color: '#666',
-                      marginBottom: 8
+            {chaptersWithProgress.map((chapter, index) => {
+              const chapterProgress = chapter.chapterPercentage || 0;
+              
+              return (
+                <div
+                  key={chapter.id}
+                  onClick={() => handleChapterClick(chapter.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 16,
+                    padding: '20px 24px',
+                    background: 'white',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+                  }}
+                  onMouseEnter={(e) => {
+                    const color = chapterProgress === 100 ? '#10b981' : chapterProgress > 0 ? '#3b82f6' : '#9ca3af';
+                    e.currentTarget.style.borderColor = color;
+                    e.currentTarget.style.transform = 'translateX(4px)';
+                    e.currentTarget.style.boxShadow = `0 4px 12px ${color}40`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = '#e5e7eb';
+                    e.currentTarget.style.transform = 'translateX(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
+                  }}
+                >
+                  {/* Cercle de progression */}
+                  <ProgressCircle 
+                    progress={chapterProgress}
+                    size={64}
+                    number={index + 1}
+                    showCheckmark={true}
+                    showPercentage={false}
+                  />
+                  
+                  {/* Info chapitre */}
+                  <div style={{ flex: 1 }}>
+                    <div style={{
+                      fontSize: 18,
+                      fontWeight: 700,
+                      color: '#1f2937',
+                      marginBottom: 6
                     }}>
-                      {chapter.description}
+                      {chapter.title}
                     </div>
-                  )}
-                  <div style={{ 
-                    fontSize: 13, 
-                    color: '#999' 
+                    {chapter.description && (
+                      <div style={{
+                        fontSize: 14,
+                        color: '#6b7280',
+                        marginBottom: 6,
+                        lineHeight: 1.4
+                      }}>
+                        {chapter.description}
+                      </div>
+                    )}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      fontSize: 13,
+                      color: '#9ca3af'
+                    }}>
+                      <span>📖 {chapter.lessonsCount || 0} leçon{(chapter.lessonsCount || 0) > 1 ? 's' : ''}</span>
+                      {chapterProgress > 0 && chapterProgress < 100 && (
+                        <>
+                          <span>•</span>
+                          <span style={{ color: '#3b82f6', fontWeight: 600 }}>
+                            {chapter.completedLessons || 0}/{chapter.lessonsCount || 0} complétées
+                          </span>
+                        </>
+                      )}
+                      {chapterProgress === 100 && (
+                        <>
+                          <span>•</span>
+                          <span style={{ color: '#10b981', fontWeight: 600 }}>
+                            ✓ Terminé
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Flèche */}
+                  <div style={{
+                    fontSize: 24,
+                    color: chapterProgress === 100 ? '#10b981' : chapterProgress > 0 ? '#3b82f6' : '#9ca3af',
+                    flexShrink: 0
                   }}>
-                    {chapter.lessonsCount} leçon{chapter.lessonsCount > 1 ? 's' : ''}
+                    →
                   </div>
                 </div>
-
-                {/* Flèche */}
-                <ChevronRight size={24} color="#999" style={{ flexShrink: 0 }} />
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

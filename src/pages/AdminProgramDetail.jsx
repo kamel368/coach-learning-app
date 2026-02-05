@@ -1,10 +1,10 @@
 // src/pages/AdminProgramDetail.jsx
-import { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Plus, FileText, HelpCircle, BrainCircuit, ListTree, Eye, EyeOff, Edit2, FileEdit, Trash2, GripVertical, Pencil, ChevronDown, Layers, ArrowLeft, Copy, Target } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
-import LessonsList from '../components/LessonsList';
-import { useAuth } from "../context/AuthContext";
+// LessonsList supprimé - drag & drop géré inline dans un seul DragDropContext
+// import { useAuth } from "../context/AuthContext"; // ❌ Firebase - Obsolète
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { supabase } from '../lib/supabase';
 import { getPrograms } from '../services/supabase/programs';
@@ -16,7 +16,7 @@ import ChapterModal from '../components/ChapterModal';
 export default function AdminProgramDetail() {
   const { programId } = useParams();
   const navigate = useNavigate();
-  const { organizationId, user } = useAuth();
+  // const { organizationId, user } = useAuth(); // ❌ Firebase - commenté
 
   const [program, setProgram] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +35,9 @@ export default function AdminProgramDetail() {
 
   // États Supabase
   const { user: supabaseUser, organizationId: supabaseOrgId } = useSupabaseAuth();
+  const useSupabase = true; // ✅ Toujours Supabase maintenant
+  const organizationId = supabaseOrgId; // ✅ Alias pour compatibilité
+  const user = supabaseUser; // ✅ Alias pour compatibilité
 
   // États modal
   const [isChapterModalOpen, setIsChapterModalOpen] = useState(false);
@@ -44,6 +47,11 @@ export default function AdminProgramDetail() {
   const [evaluationStats, setEvaluationStats] = useState(null);
 
   // État pour l'expansion des leçons
+
+  // Mémoïser les chapitres triés pour éviter les re-renders et stabiliser react-beautiful-dnd
+  const sortedChapters = useMemo(() => {
+    return [...chapters].sort((a, b) => (a.order || 0) - (b.order || 0));
+  }, [chapters]);
 
   // --------- Chargement initial ---------
   useEffect(() => {
@@ -292,64 +300,87 @@ export default function AdminProgramDetail() {
     }
   };
 
-  // Drag & drop des CHAPITRES
-  const handleChapterDragEnd = async (result) => {
-    if (!result.destination || result.type !== 'CHAPTER') return;
-    
-    const chaptersArray = Array.from(chapters);
-    const [removed] = chaptersArray.splice(result.source.index, 1);
-    chaptersArray.splice(result.destination.index, 0, removed);
-    
-    // Mettre à jour les ordres
-    const updatedChapters = chaptersArray.map((chapter, index) => ({
-      ...chapter,
-      order: index + 1
-    }));
-    
-    // Mettre à jour l'état local
-    setChapters(updatedChapters);
-    
-    // Sauvegarder dans Supabase
-    try {
-      await reorderChapters(updatedChapters.map(c => ({ id: c.id, order: c.order })));
-      console.log('✅ Ordre des chapitres mis à jour');
-    } catch (error) {
-      console.error('❌ Erreur réorganisation chapitres:', error);
-      await loadSupabaseData();
-    }
-  };
+  // ========== FONCTION UNIFIÉE pour drag & drop CHAPITRES et LEÇONS ==========
+  const handleDragEnd = useCallback(async (result) => {
+    // ✅ LOGS DE DEBUG
+    console.log('🎯 handleDragEnd appelé:', {
+      draggableId: result.draggableId,
+      type: result.type,
+      source: result.source?.index,
+      destination: result.destination?.index,
+      droppableId: result.destination?.droppableId
+    });
 
-  // Drag & drop des LEÇONS (renommé l'ancien handleDragEnd)
-  const handleLessonDragEnd = async (result, chapterId) => {
-    if (!result.destination || result.type !== 'LESSON') return;
-    
-    const chapter = chapters.find(m => m.id === chapterId);
-    if (!chapter || !chapter.lessons) return;
-    
-    const lessons = Array.from(chapter.lessons);
-    const [removed] = lessons.splice(result.source.index, 1);
-    lessons.splice(result.destination.index, 0, removed);
-    
-    // Mettre à jour les ordres
-    const updatedLessons = lessons.map((lesson, index) => ({
-      ...lesson,
-      order: index + 1
-    }));
-    
-    // Mettre à jour l'état local
-    setChapters(chapters.map(m => 
-      m.id === chapterId ? { ...m, lessons: updatedLessons } : m
-    ));
-    
-    // Sauvegarder dans Supabase
-    try {
-      await reorderLessons(updatedLessons.map(l => ({ id: l.id, order: l.order })));
-      console.log('✅ Ordre des leçons mis à jour');
-    } catch (error) {
-      console.error('❌ Erreur réorganisation leçons:', error);
-      await loadSupabaseData();
+    if (!result.destination) {
+      console.log('⚠️ Drag annulé (pas de destination)');
+      return;
     }
-  };
+
+    const { source, destination, type } = result;
+
+    // ✅ LOG AVANT LE IF
+    console.log('🔍 Type détecté:', type);
+
+    // Drag & drop CHAPITRES
+    if (type === 'CHAPTER') {
+      console.log('📚 DRAG CHAPITRE détecté');
+      
+      const chaptersArray = Array.from(chapters);
+      const [removed] = chaptersArray.splice(source.index, 1);
+      chaptersArray.splice(destination.index, 0, removed);
+      
+      const updatedChapters = chaptersArray.map((chapter, index) => ({
+        ...chapter,
+        order: index + 1
+      }));
+      
+      setChapters(updatedChapters);
+      
+      try {
+        await reorderChapters(updatedChapters.map(c => ({ id: c.id, order: c.order })));
+        console.log('✅ Ordre des chapitres mis à jour');
+      } catch (error) {
+        console.error('❌ Erreur réorganisation chapitres:', error);
+        await loadSupabaseData();
+      }
+      
+      return;
+    }
+
+    // Drag & drop LEÇONS
+    if (type === 'LESSON') {
+      console.log('📖 DRAG LEÇON détecté');
+      
+      const chapterId = result.source.droppableId.replace('lessons-', '');
+      const chapter = chapters.find(m => m.id === chapterId);
+      if (!chapter || !chapter.lessons) return;
+      
+      const lessons = Array.from(chapter.lessons);
+      const [removed] = lessons.splice(source.index, 1);
+      lessons.splice(destination.index, 0, removed);
+      
+      const updatedLessons = lessons.map((lesson, index) => ({
+        ...lesson,
+        order: index + 1
+      }));
+      
+      setChapters(chapters.map(m => 
+        m.id === chapterId ? { ...m, lessons: updatedLessons } : m
+      ));
+      
+      try {
+        await reorderLessons(updatedLessons.map(l => ({ id: l.id, order: l.order })));
+        console.log('✅ Ordre des leçons mis à jour');
+      } catch (error) {
+        console.error('❌ Erreur réorganisation leçons:', error);
+        await loadSupabaseData();
+      }
+      return;
+    }
+    
+    // ✅ LOG SI AUCUN TYPE DÉTECTÉ
+    console.log('⚠️ Type non reconnu:', type);
+  }, [chapters]); // ✅ Dépendance: chapters
 
   const toggleChapterExpanded = (chapterId) => {
     setExpandedChapters(prev => {
@@ -480,6 +511,49 @@ export default function AdminProgramDetail() {
     } catch (err) {
       console.error(err);
       alert("Erreur lors de la mise à jour de la visibilité.");
+    }
+  };
+
+  // ========== TOGGLE VISIBILITÉ DU PROGRAMME ==========
+  const handleToggleProgramVisibility = async () => {
+    if (!program) return;
+    
+    try {
+      if (useSupabase) {
+        // Mode Supabase
+        const { error } = await supabase
+          .from('programs')
+          .update({ 
+            hidden: !program.hidden,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', programId);
+        
+        if (error) throw error;
+        
+        // Mettre à jour le state local
+        setProgram((prev) => prev ? { ...prev, hidden: !prev.hidden } : prev);
+        
+        console.log('✅ Programme', !program.hidden ? 'masqué' : 'visible');
+        
+      } else {
+        // Mode Firebase
+        const ref = organizationId
+          ? doc(db, "organizations", organizationId, "programs", program.id)
+          : doc(db, "programs", program.id);
+        
+        await updateDoc(ref, {
+          hidden: !program.hidden,
+          updatedAt: Timestamp.now(),
+        });
+        
+        setProgram((prev) => prev ? { ...prev, hidden: !prev.hidden } : prev);
+        console.log('✅ Programme', !program.hidden ? 'masqué' : 'visible');
+      }
+      
+    } catch (err) {
+      console.error('❌ Erreur toggle visibility programme:', err);
+      alert("Erreur lors de la mise à jour de la visibilité du programme.");
     }
   };
 
@@ -809,156 +883,9 @@ export default function AdminProgramDetail() {
     }
   };
 
-  // --------- Drag & drop ---------
-
-  const allowDrop = (e) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    
-    // Ajouter classe drop-zone si pas déjà présente
-    if (!e.currentTarget.classList.contains("drop-zone-active")) {
-      e.currentTarget.classList.add("drop-zone-active");
-    }
-  };
-
-  const onDragLeave = (e) => {
-    // Retirer la classe drop-zone quand on quitte l'élément
-    e.currentTarget.classList.remove("drop-zone-active");
-  };
-
-  const onDragEnd = (e) => {
-    // Nettoyer toutes les classes drag à la fin
-    e.target.classList.remove("dragging-chapter", "dragging-lesson");
-    document.querySelectorAll(".drop-zone-active").forEach(el => {
-      el.classList.remove("drop-zone-active");
-    });
-  };
-
-  const onChapterDragStart = (e, chapterId) => {
-    e.dataTransfer.setData("chapterId", chapterId);
-    e.dataTransfer.effectAllowed = "move";
-    
-    // Ajouter classe dragging
-    setTimeout(() => {
-      e.target.classList.add("dragging-chapter");
-    }, 0);
-  };
-
-  const onChapterDrop = async (e, targetChapterId) => {
-    e.preventDefault();
-    const draggedId = e.dataTransfer.getData("chapterId");
-    if (!draggedId || draggedId === targetChapterId) return;
-
-    // Retirer les classes drag
-    document.querySelectorAll(".dragging-chapter, .drop-zone-active").forEach(el => {
-      el.classList.remove("dragging-chapter", "drop-zone-active");
-    });
-
-    const ordered = [...chapters];
-    const draggedIndex = ordered.findIndex((c) => c.id === draggedId);
-    const targetIndex = ordered.findIndex((c) => c.id === targetChapterId);
-    if (draggedIndex === -1 || targetIndex === -1) return;
-
-    const [moved] = ordered.splice(draggedIndex, 1);
-    ordered.splice(targetIndex, 0, moved);
-
-    const updated = ordered.map((c, index) => ({ ...c, order: index + 1 }));
-    setChapters(updated);
-
-    // Animation succès
-    e.target.classList.add("just-dropped", "drop-success");
-    setTimeout(() => {
-      e.target.classList.remove("just-dropped", "drop-success");
-    }, 600);
-
-    try {
-      await Promise.all(
-        updated.map((c) => {
-          const chapterRef = organizationId
-            ? doc(db, "organizations", organizationId, "programs", program.id, "chapitres", c.id)
-            : doc(db, "programs", program.id, "chapitres", c.id);
-          
-          return updateDoc(chapterRef, {
-            order: c.order,
-            updatedAt: Timestamp.now(),
-          });
-        })
-      );
-      console.log('✅ Ordre des chapitres sauvegardé');
-    } catch (err) {
-      console.error(err);
-      alert("Erreur lors du réordonnancement des chapitres.");
-    }
-  };
-
-  const onLessonDragStart = (e, lessonId, chapterId) => {
-    e.dataTransfer.setData("lessonId", lessonId);
-    e.dataTransfer.setData("chapterId", chapterId);
-    e.dataTransfer.effectAllowed = "move";
-    e.stopPropagation(); // Important : empêcher la propagation au chapitre
-    
-    // Ajouter classe dragging
-    setTimeout(() => {
-      e.target.classList.add("dragging-lesson");
-    }, 0);
-  };
-
-  const onLessonDrop = async (e, targetLessonId, chapterId) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    const draggedId = e.dataTransfer.getData("lessonId");
-    const draggedChapterId = e.dataTransfer.getData("chapterId");
-    if (!draggedId || draggedId === targetLessonId || draggedChapterId !== chapterId) return;
-
-    // Retirer les classes drag
-    document.querySelectorAll(".dragging-lesson, .drop-zone-active").forEach(el => {
-      el.classList.remove("dragging-lesson", "drop-zone-active");
-    });
-
-    const lessons = lessonsByChapter[chapterId] || [];
-    const ordered = [...lessons];
-    const draggedIndex = ordered.findIndex((l) => l.id === draggedId);
-    const targetIndex = ordered.findIndex((l) => l.id === targetLessonId);
-    if (draggedIndex === -1 || targetIndex === -1) return;
-
-    const [moved] = ordered.splice(draggedIndex, 1);
-    ordered.splice(targetIndex, 0, moved);
-
-    const updated = ordered.map((l, index) => ({ ...l, order: index + 1 }));
-    setLessonsByChapter((prev) => ({ ...prev, [chapterId]: updated }));
-
-    // Animation succès
-    e.target.classList.add("just-dropped", "drop-success");
-    setTimeout(() => {
-      e.target.classList.remove("just-dropped", "drop-success");
-    }, 600);
-
-    try {
-      await Promise.all(
-        updated.map((l) =>
-          updateDoc(
-            doc(
-              db,
-              "programs",
-              program.id,
-              "chapitres",
-              chapterId,
-              "lessons",
-              l.id
-            ),
-            {
-              order: l.order,
-              updatedAt: Timestamp.now(),
-            }
-          )
-        )
-      );
-    } catch (err) {
-      console.error(err);
-      alert("Erreur lors du réordonnancement des leçons.");
-    }
-  };
+  // --------- Drag & drop obsolète - SUPPRIMÉ ---------
+  // Les fonctions allowDrop, onDragLeave, onDragEnd, onChapterDragStart, onChapterDrop,
+  // onLessonDragStart, onLessonDrop ont été supprimées car remplacées par react-beautiful-dnd
 
   const toggleChapter = (chapterId) => {
     setExpandedChapters((prev) => {
@@ -1007,97 +934,7 @@ export default function AdminProgramDetail() {
             cursor: grabbing !important;
           }
 
-          /* Élément en cours de drag */
-          .dragging-chapter,
-          .dragging-lesson {
-            opacity: 0.6;
-            transform: scale(1.05) rotate(-2deg);
-            box-shadow: 0 20px 40px rgba(79, 127, 255, 0.4) !important;
-            border: 2px dashed #4F7FFF !important;
-            background: #FFFFFF !important;
-            cursor: grabbing !important;
-            z-index: 1000;
-            transition: none !important;
-          }
-
-          /* Animation pulsation sur l'icône drag au hover */
-          @keyframes pulse-drag {
-            0%, 100% {
-              transform: scale(1);
-            }
-            50% {
-              transform: scale(1.1);
-            }
-          }
-
-          .drag-handle:hover {
-            animation: pulse-drag 0.6s ease-in-out infinite;
-          }
-
-          /* Espace qui s'ouvre (drop zone) */
-          .drop-zone-active {
-            position: relative;
-            margin-bottom: 32px !important;
-            transition: margin-bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-          }
-
-          .drop-zone-active::after {
-            content: '';
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: -20px;
-            height: 4px;
-            background: linear-gradient(90deg, #4F7FFF, #60A5FA);
-            border-radius: 2px;
-            box-shadow: 0 0 12px rgba(79, 127, 255, 0.6);
-            animation: pulse-line 1s ease-in-out infinite;
-          }
-
-          @keyframes pulse-line {
-            0%, 100% {
-              opacity: 1;
-              transform: scaleX(1);
-            }
-            50% {
-              opacity: 0.7;
-              transform: scaleX(0.98);
-            }
-          }
-
-          /* Animation après dépôt (bounce) */
-          @keyframes drop-bounce {
-            0% {
-              transform: translateY(-8px);
-              opacity: 0.8;
-            }
-            60% {
-              transform: translateY(2px);
-            }
-            100% {
-              transform: translateY(0);
-              opacity: 1;
-            }
-          }
-
-          .just-dropped {
-            animation: drop-bounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-          }
-
-          /* Flash vert après succès */
-          @keyframes success-flash {
-            0%, 100% {
-              background: #FFFFFF;
-            }
-            50% {
-              background: rgba(16, 185, 129, 0.1);
-              border-color: #10B981;
-            }
-          }
-
-          .drop-success {
-            animation: success-flash 0.6s ease;
-          }
+          /* ✅ Styles drag & drop obsolètes supprimés - react-beautiful-dnd gère tout */
         `}
       </style>
 
@@ -1273,8 +1110,53 @@ export default function AdminProgramDetail() {
               </button>
             </div>
           </div>
-            </div>
-          </div>
+
+          {/* Bouton Masqué/Visible du programme */}
+          <button
+            onClick={handleToggleProgramVisibility}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 16px',
+              background: program.hidden ? '#FEE2E2' : '#DCFCE7',
+              border: `2px solid ${program.hidden ? '#FCA5A5' : '#86EFAC'}`,
+              borderRadius: 8,
+              fontSize: 13,
+              fontWeight: 600,
+              color: program.hidden ? '#DC2626' : '#16A34A',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              outline: 'none'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = program.hidden ? '#FECACA' : '#BBF7D0';
+              e.currentTarget.style.transform = 'translateY(-1px)';
+              e.currentTarget.style.boxShadow = program.hidden 
+                ? '0 4px 8px rgba(239, 68, 68, 0.25)' 
+                : '0 4px 8px rgba(16, 185, 129, 0.25)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = program.hidden ? '#FEE2E2' : '#DCFCE7';
+              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.boxShadow = 'none';
+            }}
+            title={program.hidden ? 'Publier le programme (le rendre visible aux apprenants)' : 'Masquer le programme (invisible aux apprenants)'}
+          >
+            {program.hidden ? (
+              <>
+                <EyeOff size={16} strokeWidth={2.5} />
+                <span>Masqué</span>
+              </>
+            ) : (
+              <>
+                <Eye size={16} strokeWidth={2.5} />
+                <span>En ligne</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
 
       {/* Bouton ajouter chapitre */}
       <div style={{ marginBottom: 16 }}>
@@ -1325,27 +1207,42 @@ export default function AdminProgramDetail() {
 
       {/* Liste des chapitres avec drag & drop - SUPABASE */}
       {useSupabase && chapters && chapters.length > 0 && (
-        <div style={{ 
-          display: "flex", 
-          flexDirection: "column", 
-          gap: 24,
-          maxHeight: 'calc(100vh - 280px)',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          paddingRight: 4
-        }}>
-          {chapters
-            .sort((a, b) => (a.order || 0) - (b.order || 0))
-            .map((chapter) => (
+        <DragDropContext 
+          onDragEnd={handleDragEnd}
+        >
+          <Droppable droppableId="chapters-list" type="CHAPTER">
+            {(providedDroppable) => (
               <div
-                key={chapter.id}
-            style={{
-                  padding: 20,
-                  background: 'white',
-                  border: '2px solid #e5e7eb',
-                  borderRadius: 12
+                {...providedDroppable.droppableProps}
+                ref={providedDroppable.innerRef}
+                style={{ 
+                  display: "flex", 
+                  flexDirection: "column", 
+                  gap: 24
                 }}
               >
+                {sortedChapters.map((chapter, chapterIndex) => (
+                  <Draggable
+                    key={chapter.id}
+                    draggableId={chapter.id}
+                    index={chapterIndex}
+                  >
+                    {(providedDraggable, snapshotDraggable) => (
+                      <div
+                        ref={providedDraggable.innerRef}
+                        {...providedDraggable.draggableProps}
+                        style={{
+                          ...providedDraggable.draggableProps.style,
+                          padding: 20,
+                          background: snapshotDraggable.isDragging ? '#eff6ff' : 'white',
+                          border: `2px solid ${snapshotDraggable.isDragging ? '#3b82f6' : '#e5e7eb'}`,
+                          borderRadius: 12,
+                          marginBottom: 24,
+                          boxShadow: snapshotDraggable.isDragging 
+                            ? '0 8px 24px rgba(59, 130, 246, 0.3)' 
+                            : 'none'
+                        }}
+                      >
                 {/* HEADER DU CHAPITRE - TOUT SUR UNE LIGNE */}
                 <div style={{
                   display: 'flex',
@@ -1353,13 +1250,17 @@ export default function AdminProgramDetail() {
                   gap: 12
                 }}>
                   {/* Drag handle chapitre */}
-                  <div style={{
-                    cursor: 'grab',
-                    color: '#9ca3af',
-                    fontSize: 20,
-                    display: 'flex',
-                    alignItems: 'center'
-                  }}>
+                  <div
+                    {...providedDraggable.dragHandleProps}
+                    style={{
+                      cursor: 'grab',
+                      color: '#9ca3af',
+                      fontSize: 20,
+                      display: 'flex',
+                      alignItems: 'center'
+                    }}
+                    title="Glisser pour réorganiser"
+                  >
                     ⋮⋮
         </div>
                   
@@ -1564,50 +1465,236 @@ export default function AdminProgramDetail() {
             </button>
           </div>
 
-                {/* LISTE DES LEÇONS (avec drag & drop) */}
+                {/* LISTE DES LEÇONS (avec drag & drop inline) */}
                 {expandedChapters.has(chapter.id) && chapter.lessons && chapter.lessons.length > 0 && (
-                  <LessonsList
-                    chapterId={chapter.id}
-                    lessons={chapter.lessons}
-                    programId={programId}
-                    onReorder={handleLessonDragEnd}
-                    onEdit={(lessonId) => navigate(`/admin/programs/${programId}/chapters/${chapter.id}/lessons/${lessonId}/edit`)}
-                    onDuplicate={async (lesson, chapterId) => {
-                      try {
-                        const { data: originalLesson, error: fetchError } = await getLesson(lesson.id);
-                        if (fetchError) throw fetchError;
-                        
-                        const { error: createError } = await createLesson({
-                          chapter_id: chapterId,
-                          title: `${originalLesson.title} (copie)`,
-                          editor_data: originalLesson.editor_data,
-                          order: (chapter.lessons.length || 0) + 1,
-                          duration_minutes: originalLesson.duration_minutes,
-                          hidden: originalLesson.hidden
-                        });
-                        
-                        if (createError) throw createError;
-                        console.log('✅ Leçon dupliquée');
-                        await loadSupabaseData();
-                      } catch (error) {
-                        console.error('❌ Erreur duplication:', error);
-                        alert('Erreur lors de la duplication de la leçon');
-                      }
-                    }}
-                    onDelete={async (lessonId) => {
-                      if (window.confirm('Supprimer cette leçon ?')) {
-                        try {
-                          const { error } = await deleteLesson(lessonId);
-                          if (error) throw error;
-                          console.log('✅ Leçon supprimée');
-                          await loadSupabaseData();
-                        } catch (error) {
-                          console.error('❌ Erreur suppression:', error);
-                          alert('Erreur lors de la suppression');
-                        }
-                      }
-                    }}
-                  />
+                  <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid #e5e7eb' }}>
+                    <div style={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: '#6b7280',
+                      marginBottom: 12,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8
+                    }}>
+                      📖 LEÇONS ({chapter.lessons.length})
+                    </div>
+                    
+                    <Droppable droppableId={`lessons-${chapter.id}`} type="LESSON">
+                      {(providedLessonsDroppable) => (
+                        <div
+                          {...providedLessonsDroppable.droppableProps}
+                          ref={providedLessonsDroppable.innerRef}
+                          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                        >
+                          {chapter.lessons
+                            .sort((a, b) => (a.order || 0) - (b.order || 0))
+                            .map((lesson, lessonIndex) => (
+                              <Draggable
+                                key={lesson.id}
+                                draggableId={lesson.id}
+                                index={lessonIndex}
+                              >
+                                {(providedLessonDraggable, snapshotLessonDraggable) => (
+                                  <div
+                                    ref={providedLessonDraggable.innerRef}
+                                    {...providedLessonDraggable.draggableProps}
+                                    style={{
+                                      ...providedLessonDraggable.draggableProps.style,
+                                      padding: '12px 16px',
+                                      background: snapshotLessonDraggable.isDragging ? '#f0f9ff' : 'white',
+                                      border: `2px solid ${snapshotLessonDraggable.isDragging ? '#3b82f6' : '#e5e7eb'}`,
+                                      borderRadius: 8,
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: 12,
+                                      boxShadow: snapshotLessonDraggable.isDragging 
+                                        ? '0 4px 12px rgba(59, 130, 246, 0.2)' 
+                                        : 'none'
+                                    }}
+                                  >
+                                    {/* Drag handle */}
+                                    <div 
+                                      {...providedLessonDraggable.dragHandleProps}
+                                      style={{ 
+                                        cursor: 'grab', 
+                                        color: '#9ca3af', 
+                                        fontSize: 18,
+                                        display: 'flex',
+                                        alignItems: 'center'
+                                      }}
+                                      title="Glisser pour réorganiser"
+                                    >
+                                      ⋮⋮
+                                    </div>
+                                    
+                                    {/* Icône leçon */}
+                                    <div style={{
+                                      width: 32,
+                                      height: 32,
+                                      background: '#eff6ff',
+                                      borderRadius: 6,
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      fontSize: 16,
+                                      flexShrink: 0
+                                    }}>
+                                      📖
+                                    </div>
+                                    
+                                    {/* Titre */}
+                                    <div style={{ 
+                                      flex: 1, 
+                                      fontSize: 14, 
+                                      fontWeight: 600, 
+                                      color: '#1f2937' 
+                                    }}>
+                                      {lesson.title}
+                                    </div>
+                                    
+                                    {/* Badge visibilité */}
+                                    <div style={{
+                                      padding: '4px 8px',
+                                      background: lesson.hidden ? '#fee2e2' : '#d1fae5',
+                                      borderRadius: 6,
+                                      fontSize: 12,
+                                      fontWeight: 600,
+                                      color: lesson.hidden ? '#dc2626' : '#059669'
+                                    }}>
+                                      {lesson.hidden ? '👁️ Masqué' : '✅ En ligne'}
+                                    </div>
+                                    
+                                    {/* Boutons d'action */}
+                                    <div style={{ display: 'flex', gap: 6 }}>
+                                      {/* Éditer */}
+                                      <button
+                                        onClick={() => navigate(`/admin/programs/${programId}/chapters/${chapter.id}/lessons/${lesson.id}/edit`)}
+                                        style={{
+                                          width: 32,
+                                          height: 32,
+                                          background: 'white',
+                                          border: '2px solid #e5e7eb',
+                                          borderRadius: 6,
+                                          cursor: 'pointer',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          transition: 'all 0.2s'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                          e.currentTarget.style.background = '#eff6ff';
+                                          e.currentTarget.style.borderColor = '#3b82f6';
+                                        }}
+                                        onMouseLeave={(e) => {
+                                          e.currentTarget.style.background = 'white';
+                                          e.currentTarget.style.borderColor = '#e5e7eb';
+                                        }}
+                                        title="Éditer la leçon"
+                                      >
+                                        <Edit2 size={14} color="#3b82f6" />
+                                      </button>
+                                      
+                                      {/* Dupliquer */}
+                                      <button
+                                        onClick={async () => {
+                                          try {
+                                            const { data: originalLesson, error: fetchError } = await getLesson(lesson.id);
+                                            if (fetchError) throw fetchError;
+                                            
+                                            const { error: createError } = await createLesson({
+                                              chapter_id: chapter.id,
+                                              title: `${originalLesson.title} (copie)`,
+                                              editor_data: originalLesson.editor_data,
+                                              order: (chapter.lessons.length || 0) + 1,
+                                              duration_minutes: originalLesson.duration_minutes,
+                                              hidden: originalLesson.hidden
+                                            });
+                                            
+                                            if (createError) throw createError;
+                                            console.log('✅ Leçon dupliquée');
+                                            await loadSupabaseData();
+                                          } catch (error) {
+                                            console.error('❌ Erreur duplication:', error);
+                                            alert('Erreur lors de la duplication de la leçon');
+                                          }
+                                        }}
+                                        style={{
+                                          width: 32,
+                                          height: 32,
+                                          background: 'white',
+                                          border: '2px solid #e5e7eb',
+                                          borderRadius: 6,
+                                          cursor: 'pointer',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          transition: 'all 0.2s'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                          e.currentTarget.style.background = '#fef3c7';
+                                          e.currentTarget.style.borderColor = '#f59e0b';
+                                        }}
+                                        onMouseLeave={(e) => {
+                                          e.currentTarget.style.background = 'white';
+                                          e.currentTarget.style.borderColor = '#e5e7eb';
+                                        }}
+                                        title="Dupliquer la leçon"
+                                      >
+                                        <Copy size={14} color="#f59e0b" />
+                                      </button>
+                                      
+                                      {/* Supprimer */}
+                                      <button
+                                        onClick={async () => {
+                                          if (window.confirm('Supprimer cette leçon ?')) {
+                                            try {
+                                              const { error } = await deleteLesson(lesson.id);
+                                              if (error) throw error;
+                                              console.log('✅ Leçon supprimée');
+                                              await loadSupabaseData();
+                                            } catch (error) {
+                                              console.error('❌ Erreur suppression:', error);
+                                              alert('Erreur lors de la suppression');
+                                            }
+                                          }
+                                        }}
+                                        style={{
+                                          width: 32,
+                                          height: 32,
+                                          background: 'white',
+                                          border: '2px solid #e5e7eb',
+                                          borderRadius: 6,
+                                          cursor: 'pointer',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          transition: 'all 0.2s'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                          e.currentTarget.style.background = '#fef2f2';
+                                          e.currentTarget.style.borderColor = '#ef4444';
+                                        }}
+                                        onMouseLeave={(e) => {
+                                          e.currentTarget.style.background = 'white';
+                                          e.currentTarget.style.borderColor = '#e5e7eb';
+                                        }}
+                                        title="Supprimer la leçon"
+                                      >
+                                        <Trash2 size={14} color="#ef4444" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </Draggable>
+                            ))}
+                          {providedLessonsDroppable.placeholder}
+                        </div>
+                      )}
+                    </Droppable>
+                  </div>
                 )}
                 
                 {/* SECTION EXERCICES */}
@@ -1781,9 +1868,15 @@ export default function AdminProgramDetail() {
                     </div>
                   </div>
                 )}
+                        </div>
+                      )}
+                    </Draggable>
+                  ))}
+                {providedDroppable.placeholder}
               </div>
-            ))}
-        </div>
+            )}
+          </Droppable>
+        </DragDropContext>
       )}
 
       {/* SECTION ÉVALUATION FINALE */}

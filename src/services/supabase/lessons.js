@@ -83,28 +83,39 @@ export const getLessonsWithProgress = async (chapterId, userId) => {
     // Récupérer la progression pour toutes les leçons
     const lessonIds = lessons.map(l => l.id)
     
-    const { data: progressData, error: progressError } = await supabase
-      .from('learner_progress')
+    // Charger les completions depuis lesson_completions (la vraie table utilisée)
+    const { data: completionsData, error: completionsError } = await supabase
+      .from('lesson_completions')
       .select('*')
       .eq('user_id', userId)
       .in('lesson_id', lessonIds)
 
-    if (progressError) {
-      console.error('[Supabase Lessons] ❌ Error fetching progress:', progressError)
+    if (completionsError) {
+      console.error('[Supabase Lessons] ❌ Error fetching completions:', completionsError)
     }
+
+    console.log('[Supabase Lessons] 📊 Raw completions:', completionsData)
+    console.log('[Supabase Lessons] 📊 Lesson IDs:', lessonIds)
 
     // Mapper la progression aux leçons
     const lessonsWithProgress = lessons.map(lesson => {
-      const progress = progressData?.find(p => p.lesson_id === lesson.id)
+      const completion = completionsData?.find(c => c.lesson_id === lesson.id)
       return {
         ...lesson,
-        completed: progress?.completed || false,
-        reading_progress: progress?.reading_progress || 0,
-        completed_at: progress?.completed_at || null
+        completion_percentage: completion ? 100 : 0, // Soit complété (100) soit non commencé (0)
+        completed: !!completion,
+        reading_progress: completion ? 100 : 0,
+        completed_at: completion?.completed_at || null,
+        last_accessed_at: completion?.updated_at || null
       }
     })
 
     console.log('[Supabase Lessons] ✅ Fetched', lessonsWithProgress.length, 'lessons with progress')
+    console.log('[Supabase Lessons] 📊 Lessons data:', lessonsWithProgress.map(l => ({
+      id: l.id,
+      title: l.title,
+      completion_percentage: l.completion_percentage
+    })))
     return { data: lessonsWithProgress, error: null }
   } catch (error) {
     console.error('[Supabase Lessons] ❌ Exception:', error)

@@ -5,14 +5,17 @@ import { useState } from 'react';
 //   getEvaluationResults,
 //   getAllUserEvaluationResults
 // } from '../services/userDataService';
-import { useAuth } from '../context/AuthContext';
+// import { useAuth } from '../context/AuthContext'; // ❌ Firebase - Obsolète
 
 /**
  * Hook pour gérer les résultats d'évaluation
  * Utilise la nouvelle structure /evaluationResults/{resultId}
  */
 export function useEvaluationResults() {
-  const { user, organizationId } = useAuth();
+  // const { user, organizationId } = useAuth(); // ❌ Firebase - Obsolète
+  // TODO: Migrer vers useSupabaseAuth
+  const user = null;
+  const organizationId = null;
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);

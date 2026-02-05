@@ -1,10 +1,13 @@
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+// import { useAuth } from '../../context/AuthContext'; // ❌ Firebase - Obsolète
+import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import { Shield, Users, Building2, Settings } from 'lucide-react';
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
-  const { isSuperAdmin } = useAuth();
+  // const { isSuperAdmin } = useAuth(); // ❌ Firebase - Obsolète
+  const { userData } = useSupabaseAuth();
+  const isSuperAdmin = userData?.role === 'super_admin';
 
   // Protéger la page - seuls les Super Admins peuvent y accéder
   if (!isSuperAdmin) {

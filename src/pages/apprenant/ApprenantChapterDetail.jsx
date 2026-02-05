@@ -3,8 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import { getChapter } from '../../services/supabase/chapters';
 import { getLessonsWithProgress } from '../../services/supabase/lessons';
+import { calculateChapterProgress } from '../../services/supabase/lessonCompletions';
 import { supabase } from '../../lib/supabase';
 import { ArrowLeft, BookOpen, CheckCircle, Clock, Circle, PlayCircle, Target } from 'lucide-react';
+import ProgressCircle from '../../components/ProgressCircle';
 
 export default function ApprenantChapterDetail() {
   const { programId, chapterId } = useParams();
@@ -15,6 +17,7 @@ export default function ApprenantChapterDetail() {
   const [lessons, setLessons] = useState([]);
   const [exercises, setExercises] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [chapterProgress, setChapterProgress] = useState({ completed: 0, total: 0, percentage: 0 });
 
   useEffect(() => {
     if (user && chapterId) {
@@ -74,7 +77,19 @@ export default function ApprenantChapterDetail() {
         return;
       }
 
+      console.log('[ApprenantChapterDetail] 📊 Lessons received:', lessonsData);
+      console.log('[ApprenantChapterDetail] 📊 First lesson data:', lessonsData?.[0]);
       setLessons(lessonsData || []);
+      
+      // 3. Calculer la progression du chapitre
+      console.log('[ApprenantChapterDetail] 📊 Calcul progression du chapitre...');
+      console.log('[ApprenantChapterDetail] 📊 Chapter ID:', chapterId);
+      console.log('[ApprenantChapterDetail] 📊 User ID (auth.users):', user.id);
+      const progressData = await calculateChapterProgress(chapterId, user.id);
+      console.log('[ApprenantChapterDetail] 📊 Progression reçue:', progressData);
+      console.log('[ApprenantChapterDetail] 📊 Percentage:', progressData.percentage);
+      setChapterProgress(progressData);
+      
       setLoading(false);
     } catch (error) {
       console.error('Erreur:', error);
@@ -87,10 +102,8 @@ export default function ApprenantChapterDetail() {
   };
 
   const getCompletionStats = () => {
-    const completed = lessons.filter(l => l.completed).length;
-    const total = lessons.length;
-    const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { completed, total, percentage };
+    // Utiliser les données calculées par le service
+    return chapterProgress;
   };
 
   if (loading) {
@@ -328,129 +341,109 @@ export default function ApprenantChapterDetail() {
             flexDirection: 'column', 
             gap: 12 
           }}>
-            {lessons.map((lesson, index) => (
-              <div
-                key={lesson.id}
-                onClick={() => handleLessonClick(lesson.id)}
-                style={{
-                  background: 'white',
-                  borderRadius: 12,
-                  padding: 20,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 16,
-                  cursor: 'pointer',
-                  border: '2px solid transparent',
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                  opacity: lesson.completed ? 0.8 : 1
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = lesson.completed ? '#4CAF50' : '#3b82f6';
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                  e.currentTarget.style.boxShadow = lesson.completed 
-                    ? '0 4px 12px rgba(76, 175, 80, 0.2)'
-                    : '0 4px 12px rgba(59, 130, 246, 0.2)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'transparent';
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
-                }}
-              >
-                {/* Icône de statut */}
-                <div style={{
-                  width: 48,
-                  height: 48,
-                  background: lesson.completed ? '#e8f5e9' : '#f0f4ff',
-                  borderRadius: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}>
-                  {lesson.completed ? (
-                    <CheckCircle size={24} color="#4CAF50" />
-                  ) : lesson.reading_progress > 0 ? (
-                    <PlayCircle size={24} color="#3b82f6" />
-                  ) : (
-                    <Circle size={24} color="#999" />
-                  )}
-                </div>
-
-                {/* Contenu */}
-                <div style={{ flex: 1 }}>
-                  <div style={{ 
-                    fontSize: 16, 
-                    fontWeight: 600, 
-                    marginBottom: 4,
-                    color: '#1a1a1a',
-                    textDecoration: lesson.completed ? 'line-through' : 'none'
-                  }}>
-                    {lesson.title}
-                  </div>
-                  <div style={{ 
-                    fontSize: 13, 
-                    color: '#999',
+            {lessons.map((lesson) => {
+              const progress = lesson.completion_percentage || 0;
+              console.log('[Render] Lesson:', lesson.title, 'Progress:', progress, 'Full data:', lesson);
+              
+              return (
+                <div
+                  key={lesson.id}
+                  onClick={() => handleLessonClick(lesson.id)}
+                  style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 8
-                  }}>
-                    {lesson.duration_minutes && (
-                      <>
-                        <Clock size={14} />
-                        <span>{lesson.duration_minutes} min</span>
-                      </>
-                    )}
-                    {lesson.completed && (
-                      <span style={{ 
-                        marginLeft: 8,
-                        padding: '2px 8px',
-                        background: '#e8f5e9',
-                        color: '#4CAF50',
-                        borderRadius: 4,
-                        fontSize: 12,
-                        fontWeight: 600
-                      }}>
-                        ✓ Terminée
-                      </span>
-                    )}
-                    {!lesson.completed && lesson.reading_progress > 0 && (
-                      <span style={{ 
-                        marginLeft: 8,
-                        padding: '2px 8px',
-                        background: '#f0f4ff',
-                        color: '#3b82f6',
-                        borderRadius: 4,
-                        fontSize: 12,
-                        fontWeight: 600
-                      }}>
-                        En cours ({lesson.reading_progress}%)
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Bouton */}
-                <button
-                  style={{
-                    padding: '10px 20px',
-                    background: lesson.completed 
-                      ? 'linear-gradient(135deg, #4CAF50, #81C784)'
-                      : 'linear-gradient(135deg, #3b82f6, #60a5fa)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 8,
+                    gap: 16,
+                    padding: '16px 20px',
+                    background: 'white',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: 12,
                     cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: 14,
-                    flexShrink: 0
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+                  }}
+                  onMouseEnter={(e) => {
+                    const color = progress === 100 ? '#10b981' : progress > 0 ? '#f59e0b' : '#9ca3af';
+                    e.currentTarget.style.borderColor = color;
+                    e.currentTarget.style.transform = 'translateX(4px)';
+                    e.currentTarget.style.boxShadow = `0 4px 12px ${color}40`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = '#e5e7eb';
+                    e.currentTarget.style.transform = 'translateX(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)';
                   }}
                 >
-                  {lesson.completed ? 'Revoir' : lesson.reading_progress > 0 ? 'Continuer' : 'Commencer'}
-                </button>
-              </div>
-            ))}
+                  {/* Cercle de progression */}
+                  <ProgressCircle 
+                    progress={progress}
+                    size={56}
+                    showPercentage={false}
+                    showCheckmark={true}
+                  />
+                  
+                  {/* Info leçon */}
+                  <div style={{ flex: 1 }}>
+                    <div style={{
+                      fontSize: 16,
+                      fontWeight: 600,
+                      color: '#1f2937',
+                      marginBottom: 4
+                    }}>
+                      {lesson.title}
+                    </div>
+                    <div style={{
+                      fontSize: 13,
+                      color: '#6b7280',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap'
+                    }}>
+                      {/* Durée */}
+                      {lesson.duration_minutes && (
+                        <div style={{ 
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4
+                        }}>
+                          <Clock size={14} />
+                          <span>{lesson.duration_minutes} min</span>
+                        </div>
+                      )}
+                      
+                      {/* Badge progression (si en cours) */}
+                      {progress > 0 && progress < 100 && (
+                        <>
+                          <span>•</span>
+                          <span style={{ color: '#f59e0b', fontWeight: 600 }}>
+                            {Math.round(progress)}% complété
+                          </span>
+                        </>
+                      )}
+                      
+                      {/* Badge terminé */}
+                      {progress === 100 && (
+                        <>
+                          <span>•</span>
+                          <span style={{ color: '#10b981', fontWeight: 600 }}>
+                            ✓ Terminé
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Flèche */}
+                  <div style={{ 
+                    fontSize: 20, 
+                    color: progress === 100 ? '#10b981' : progress > 0 ? '#f59e0b' : '#9ca3af',
+                    flexShrink: 0
+                  }}>
+                    →
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

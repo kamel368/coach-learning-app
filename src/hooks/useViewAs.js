@@ -1,12 +1,14 @@
 import { useSearchParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+// import { useAuth } from '../context/AuthContext'; // ❌ Firebase - Obsolète
 
 /**
  * Hook pour gérer le mode "Voir comme" dans les pages apprenant
  * Permet à un admin de visualiser le compte d'un apprenant
  */
 export const useViewAs = () => {
-  const { user } = useAuth();
+  // const { user } = useAuth(); // ❌ Firebase - Obsolète
+  // TODO: Migrer vers useSupabaseAuth
+  const user = null;
   const [searchParams] = useSearchParams();
   
   // Récupérer l'ID de l'utilisateur à visualiser (depuis URL ou localStorage)

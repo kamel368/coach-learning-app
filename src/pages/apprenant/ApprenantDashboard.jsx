@@ -6,13 +6,16 @@ import { useEffect, useState } from 'react';
 // import { getAllUserProgress, calculateGlobalProgress, getUserAssignedProgramsWithDetails } from '../../services/progressionService';
 import { BookOpen, TrendingUp, ArrowRight, Clock, CheckCircle2, Zap, Flame, Trophy, Award, ChevronRight } from 'lucide-react';
 import { apprenantTheme, cardStyles, buttonStyles } from '../../styles/apprenantTheme';
-import { useGamification, LEVELS, BADGES_CONFIG } from '../../hooks/useGamification';
+import useGamification from '../../hooks/useGamification';
+
+// Configuration badges locale (gamification désactivée)
+const BADGES_CONFIG = {};
 import { useViewAs } from '../../hooks/useViewAs';
 import ViewAsBanner from '../../components/ViewAsBanner';
-import { useAuth } from '../../context/AuthContext';
+// import { useAuth } from '../../context/AuthContext'; // ❌ Firebase - Obsolète
 import { getUserAssignedPrograms as getSupabaseAssignedPrograms } from '../../services/supabase/assignments';
 import { getCategories as getSupabaseCategories } from '../../services/supabase/categories';
-import { calculateProgramCompletion } from '../../services/supabase/progress';
+import { calculateProgramProgress } from '../../services/supabase/lessonCompletions';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 
 export default function ApprenantDashboard() {
@@ -26,15 +29,19 @@ export default function ApprenantDashboard() {
   const [categories, setCategories] = useState([]); // Liste des catégories
 
   // Mode "Voir comme"
-  const user = auth.currentUser;
+  // const user = auth.currentUser; // ❌ Firebase - Obsolète
   const { isViewingAs, targetUserId, viewAsUserName } = useViewAs();
   
   // Récupérer l'organizationId pour charger les programmes depuis l'organisation
-  const { organizationId } = useAuth();
+  // const { organizationId } = useAuth(); // ❌ Firebase - Obsolète
 
-  // ✅ États pour le toggle Firebase/Supabase
-  const [useSupabase, setUseSupabase] = useState(false); // false = Firebase, true = Supabase
-  const { user: supabaseUser, organizationId: supabaseOrgId } = useSupabaseAuth();
+  // ✅ États Supabase
+  const { user: supabaseUser, userData: supabaseUserData, organizationId: supabaseOrgId } = useSupabaseAuth();
+  const useSupabase = true; // ✅ Toujours Supabase maintenant
+  const user = supabaseUser; // ✅ Alias pour compatibilité
+  const organizationId = supabaseOrgId; // ✅ Alias pour compatibilité
+  const userDataId = supabaseUserData?.id; // ✅ ID de la table users (pour autres usages)
+  const authUserId = supabaseUser?.id; // ✅ ID auth.users (pour lesson_completions)
 
   // Hook gamification - utiliser targetUserId
   const { 
@@ -45,12 +52,35 @@ export default function ApprenantDashboard() {
     loading: gamifLoading 
   } = useGamification(targetUserId);
 
+  // 🔍 DEBUG: Logs pour diagnostiquer le problème des programmes invisibles
+  useEffect(() => {
+    console.log('🔵 [Dashboard] userData:', supabaseUserData);
+    console.log('🔵 [Dashboard] user.id (AUTH):', supabaseUser?.id);
+    console.log('🔵 [Dashboard] user.email:', supabaseUser?.email);
+    console.log('🔵 [Dashboard] organizationId:', supabaseOrgId);
+    console.log('🔵 [Dashboard] userDataId (table users):', userDataId);
+    console.log('🔵 [Dashboard] authUserId (auth.users - POUR LESSON COMPLETIONS):', authUserId);
+  }, [supabaseUserData, supabaseUser, supabaseOrgId, userDataId]);
+
   // ✅ Recharger les données à chaque changement de location (navigation)
   useEffect(() => {
+    console.log('🔍 [Dashboard] useEffect déclenché - Vérification conditions');
+    console.log('🔍 [Dashboard] useSupabase:', useSupabase);
+    console.log('🔍 [Dashboard] supabaseUser:', supabaseUser);
+    console.log('🔍 [Dashboard] supabaseUser.email:', supabaseUser?.email);
+    console.log('🔍 [Dashboard] supabaseOrgId:', supabaseOrgId);
+    console.log('🔍 [Dashboard] organizationId (Firebase):', organizationId);
+    
     if (useSupabase) {
       // Mode Supabase : attendre supabaseUser
       if (supabaseUser && supabaseOrgId) {
+        console.log('🚀 [Dashboard] ✅ Conditions remplies (Supabase), chargement...');
         loadData();
+      } else {
+        console.warn('⚠️ [Dashboard] ❌ Conditions NON remplies (Supabase):', {
+          hasSupabaseUser: !!supabaseUser,
+          hasSupabaseOrgId: !!supabaseOrgId
+        });
       }
     } else {
       // Mode Firebase : attendre organizationId
@@ -63,9 +93,22 @@ export default function ApprenantDashboard() {
           timestamp: new Date().toISOString()
         });
         loadData();
+      } else {
+        console.warn('⚠️ [Dashboard] ❌ Conditions NON remplies (Firebase):', {
+          hasOrganizationId: !!organizationId
+        });
       }
     }
   }, [organizationId, supabaseOrgId, supabaseUser, useSupabase, location.key]); // ✅ Ajout useSupabase
+  
+  // 🔍 DEBUG: Surveiller le state programs
+  useEffect(() => {
+    console.log('🔍 [Dashboard] STATE programs mis à jour:');
+    console.log('  → Nombre de programmes:', programs?.length || 0);
+    console.log('  → Contenu:', programs);
+    console.log('  → Type:', typeof programs);
+    console.log('  → Est array?', Array.isArray(programs));
+  }, [programs]);
   
   // ✅ NOUVEAU: Recharger aussi quand la page redevient visible
   useEffect(() => {
@@ -81,59 +124,174 @@ export default function ApprenantDashboard() {
   }, [organizationId]);
 
   async function loadData() {
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('🔍 [Dashboard] DÉBUT loadData()');
+    console.log('🔍 [Dashboard] user (Firebase):', user);
+    console.log('🔍 [Dashboard] supabaseUser:', supabaseUser);
+    console.log('🔍 [Dashboard] supabaseUser.email:', supabaseUser?.email);
+    console.log('🔍 [Dashboard] supabaseOrgId:', supabaseOrgId);
+    console.log('🔍 [Dashboard] userDataId:', userDataId);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    
     if (!user && !supabaseUser) {
+      console.error('❌ [Dashboard] Aucun utilisateur connecté, redirection vers /login');
       navigate('/login');
       return;
     }
 
     try {
       setLoading(true);
+      console.log('⏳ [Dashboard] Loading = true');
 
       // ========== MODE SUPABASE ==========
       if (useSupabase) {
         console.log('🔷 [Dashboard Apprenant] Chargement depuis SUPABASE');
         
         if (!supabaseUser || !supabaseOrgId) {
-          console.error('❌ Pas de user ou organization_id Supabase');
+          console.error('❌ [Dashboard] Pas de user ou organization_id Supabase');
+          console.error('❌ [Dashboard] supabaseUser:', supabaseUser);
+          console.error('❌ [Dashboard] supabaseOrgId:', supabaseOrgId);
           setLoading(false);
           return;
         }
 
-        console.log('🔍 Fetching assigned programs for Supabase user:', supabaseUser.id);
+        console.log('🔍 [Dashboard] ✅ Conditions OK, fetching assigned programs...');
+        console.log('🔍 [Dashboard] Parameters:');
+        console.log('  → User email:', supabaseUser.email);
+        console.log('  → Organization ID:', supabaseOrgId);
 
-        // Récupérer programmes assignés depuis Supabase
+        // Récupérer programmes assignés depuis Supabase (par EMAIL)
+        console.log('🔍 [Dashboard] Appel getSupabaseAssignedPrograms()...');
         const { data: assignedPrograms, error } = await getSupabaseAssignedPrograms(
-          supabaseUser.id,
+          supabaseUser.email,
           supabaseOrgId
         );
 
+        console.log('📦 [Dashboard] ━━━ RÉSULTAT API ━━━');
+        console.log('📦 [Dashboard] data:', assignedPrograms);
+        console.log('📦 [Dashboard] error:', error);
+        console.log('📦 [Dashboard] data type:', typeof assignedPrograms);
+        console.log('📦 [Dashboard] data is array?', Array.isArray(assignedPrograms));
+        console.log('📦 [Dashboard] data length:', assignedPrograms?.length);
+        console.log('📦 [Dashboard] ━━━━━━━━━━━━━━━━━━━━━');
+
         if (error) {
-          console.error('❌ Erreur Supabase assignments:', error);
+          console.error('❌ [Dashboard] Erreur Supabase assignments:', error);
+          console.error('❌ [Dashboard] Error details:', JSON.stringify(error, null, 2));
           setPrograms([]);
           setLoading(false);
           return;
         }
 
-        console.log('✅ Assigned programs (Supabase):', assignedPrograms);
+        console.log('✅ [Dashboard] Pas d\'erreur API');
+        console.log('✅ [Dashboard] Assigned programs count:', assignedPrograms?.length || 0);
+        
+        if (assignedPrograms && assignedPrograms.length > 0) {
+          console.log('✅ [Dashboard] Détails des programmes assignés:');
+          assignedPrograms.forEach((prog, index) => {
+            console.log(`  ${index + 1}. ID: ${prog.id}, Title: ${prog.title}, Status: ${prog.status}`);
+          });
+        } else {
+          console.warn('⚠️ [Dashboard] Aucun programme assigné trouvé');
+          console.warn('⚠️ [Dashboard] assignedPrograms:', assignedPrograms);
+        }
 
         // Calculer la progression pour chaque programme
-        console.log('📊 Calculating progress for each program...');
+        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        console.log('📊 [Dashboard] CALCUL DE LA PROGRESSION');
+        console.log('📊 [Dashboard] ⚠️ ATTENTION: Utilisation de authUserId (auth.users.id)');
+        console.log('📊 [Dashboard] authUserId (auth.users - CORRECT):', authUserId);
+        console.log('📊 [Dashboard] userDataId (table users - INCORRECT pour lesson_completions):', userDataId);
+        console.log('📊 [Dashboard] authUserId type:', typeof authUserId);
+        console.log('📊 [Dashboard] authUserId is null?', authUserId === null);
+        console.log('📊 [Dashboard] authUserId is undefined?', authUserId === undefined);
+        console.log('📊 [Dashboard] Nombre de programmes à traiter:', assignedPrograms?.length || 0);
+        console.log('📊 [Dashboard] assignedPrograms:', assignedPrograms);
+        
         const programsWithProgress = await Promise.all(
-          (assignedPrograms || []).map(async (program) => {
-            const percentage = await calculateProgramCompletion(
-              supabaseUser.id,
-              program.id
+          (assignedPrograms || []).map(async (program, index) => {
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            console.log(`🔍 [DEBUG] [${index + 1}/${assignedPrograms.length}] DÉBUT calcul programme`);
+            console.log(`🔍 [DEBUG] Programme ID: "${program.id}"`);
+            console.log(`🔍 [DEBUG] Programme Title: "${program.title}"`);
+            console.log(`🔍 [DEBUG] Auth User ID (CORRECT): "${authUserId}"`);
+            console.log(`🔍 [DEBUG] Appel calculateProgramProgress(${program.id}, ${authUserId})`);
+            
+            const progressData = await calculateProgramProgress(
+              program.id,
+              authUserId // ✅ CORRECT: ID de auth.users pour lesson_completions
             );
-            return { 
+            
+            console.log(`🔍 [DEBUG] [${index + 1}/${assignedPrograms.length}] RÉSULTAT calculateProgramProgress:`);
+            console.log(`🔍 [DEBUG] progressData:`, progressData);
+            console.log(`🔍 [DEBUG] progressData.percentage:`, progressData?.percentage);
+            console.log(`🔍 [DEBUG] progressData.completed:`, progressData?.completed);
+            console.log(`🔍 [DEBUG] progressData.total:`, progressData?.total);
+            
+            const result = { 
               ...program, 
-              progressPercentage: percentage,
-              readingProgress: percentage // Pour compatibilité avec l'UI existante
+              progressPercentage: progressData.percentage,
+              readingProgress: progressData.percentage, // Pour compatibilité avec l'UI existante
+              completedLessons: progressData.completed,
+              totalLessons: progressData.total
             };
+            
+            console.log(`🔍 [DEBUG] [${index + 1}/${assignedPrograms.length}] Objet programme enrichi:`, result);
+            console.log(`🔍 [DEBUG] result.progressPercentage:`, result.progressPercentage);
+            console.log(`🔍 [DEBUG] result.readingProgress:`, result.readingProgress);
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            
+            return result;
           })
         );
 
-        console.log('✅ Programs with progress calculated:', programsWithProgress);
+        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        console.log('✅ [Dashboard] Programmes avec progression calculés');
+        console.log('✅ [Dashboard] Nombre de programmes:', programsWithProgress.length);
+        console.log('✅ [Dashboard] Détails:');
+        programsWithProgress.forEach((prog, index) => {
+          console.log(`  ${index + 1}. ${prog.title}`);
+          console.log(`     - ID: ${prog.id}`);
+          console.log(`     - progressPercentage: ${prog.progressPercentage}%`);
+          console.log(`     - readingProgress: ${prog.readingProgress}%`);
+          console.log(`     - completedLessons: ${prog.completedLessons}`);
+          console.log(`     - totalLessons: ${prog.totalLessons}`);
+        });
+        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        
+        console.log('🔍 [DEBUG] Appel setPrograms() avec', programsWithProgress.length, 'programmes');
         setPrograms(programsWithProgress);
+        console.log('🔍 [DEBUG] setPrograms() appelé');
+
+        // ========== CALCUL PROGRESSION GLOBALE ==========
+        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        console.log('🌍 [Global Progress] CALCUL DE LA PROGRESSION GLOBALE');
+        console.log('🌍 [Global Progress] Nombre de programmes:', programsWithProgress.length);
+        
+        if (programsWithProgress.length === 0) {
+          console.log('🌍 [Global Progress] Aucun programme → progression globale = 0%');
+          setGlobalProgress(0);
+        } else {
+          // Afficher les progressions individuelles
+          console.log('🌍 [Global Progress] Progressions individuelles:');
+          programsWithProgress.forEach((prog, index) => {
+            console.log(`  ${index + 1}. ${prog.title}: ${prog.progressPercentage}%`);
+          });
+          
+          // Calculer la moyenne
+          const totalProgress = programsWithProgress.reduce((sum, program) => {
+            return sum + (program.progressPercentage || 0);
+          }, 0);
+          
+          const avgProgress = Math.round(totalProgress / programsWithProgress.length);
+          
+          console.log('🌍 [Global Progress] Total cumulé:', totalProgress);
+          console.log('🌍 [Global Progress] Moyenne:', avgProgress, '%');
+          console.log('🌍 [Global Progress] Résultat final:', Math.min(avgProgress, 100), '%');
+          
+          setGlobalProgress(Math.min(avgProgress, 100));
+        }
+        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
         // Charger les catégories depuis Supabase
         const { data: supabaseCategories, error: catError } = await getSupabaseCategories(supabaseOrgId);
@@ -148,8 +306,7 @@ export default function ApprenantDashboard() {
         // Récupérer le nom de l'utilisateur
         setUserName(viewAsUserName || supabaseUser.email?.split('@')[0] || 'Apprenant');
 
-        // Progression globale (à implémenter plus tard pour Supabase)
-        setGlobalProgress(0);
+        // Note: La progression globale est calculée automatiquement après le chargement des programmes
         setUserProgress({});
 
       } 
@@ -314,10 +471,19 @@ export default function ApprenantDashboard() {
       }
 
     } catch (error) {
-      console.error('❌ Erreur loadData:', error);
+      console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.error('❌ [Dashboard] ERREUR dans loadData');
+      console.error('❌ [Dashboard] Type:', error?.name);
+      console.error('❌ [Dashboard] Message:', error?.message);
+      console.error('❌ [Dashboard] Stack:', error?.stack);
+      console.error('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       setPrograms([]);
     } finally {
       setLoading(false);
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('🏁 [Dashboard] FIN loadData()');
+      console.log('🏁 [Dashboard] Loading = false');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     }
   }
 
@@ -721,50 +887,61 @@ export default function ApprenantDashboard() {
             padding: apprenantTheme.spacing.md,
             border: `1px solid ${apprenantTheme.colors.border}`
           }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '12px',
-              flexWrap: 'wrap',
-              gap: '12px'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontSize: apprenantTheme.fontSize.base,
-                fontWeight: '600',
-                color: apprenantTheme.colors.textPrimary
-              }}>
-                <TrendingUp size={20} color={apprenantTheme.colors.secondary} />
-                <span>Progression globale</span>
-              </div>
-              <span style={{
-                fontSize: apprenantTheme.fontSize['3xl'],
-                fontWeight: '700',
-                color: apprenantTheme.colors.secondary
-              }}>
-                {Math.min(globalProgress, 100)}%
-              </span>
-            </div>
-            
-            <div style={{
-              width: '100%',
-              height: 'clamp(10px, 2vw, 16px)',
-              background: apprenantTheme.colors.bgTertiary,
-              borderRadius: apprenantTheme.radius.full,
-              overflow: 'hidden',
-              position: 'relative'
-            }}>
-              <div style={{
-                width: `${Math.min(globalProgress, 100)}%`,
-                height: '100%',
-                background: apprenantTheme.gradients.secondary,
-                transition: 'width 0.5s ease',
-                boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)'
-              }} />
-            </div>
+            {(() => {
+              const displayedProgress = Math.min(globalProgress, 100);
+              console.log('🌍 [RENDER] Affichage progression globale:', displayedProgress, '%');
+              console.log('🌍 [RENDER] globalProgress state:', globalProgress);
+              console.log('🌍 [RENDER] Nombre de programmes:', programs.length);
+              
+              return (
+                <>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '12px',
+                    flexWrap: 'wrap',
+                    gap: '12px'
+                  }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: apprenantTheme.fontSize.base,
+                      fontWeight: '600',
+                      color: apprenantTheme.colors.textPrimary
+                    }}>
+                      <TrendingUp size={20} color={apprenantTheme.colors.secondary} />
+                      <span>Progression globale</span>
+                    </div>
+                    <span style={{
+                      fontSize: apprenantTheme.fontSize['3xl'],
+                      fontWeight: '700',
+                      color: apprenantTheme.colors.secondary
+                    }}>
+                      {displayedProgress}%
+                    </span>
+                  </div>
+                  
+                  <div style={{
+                    width: '100%',
+                    height: 'clamp(10px, 2vw, 16px)',
+                    background: apprenantTheme.colors.bgTertiary,
+                    borderRadius: apprenantTheme.radius.full,
+                    overflow: 'hidden',
+                    position: 'relative'
+                  }}>
+                    <div style={{
+                      width: `${displayedProgress}%`,
+                      height: '100%',
+                      background: apprenantTheme.gradients.secondary,
+                      transition: 'width 0.5s ease',
+                      boxShadow: '0 0 10px rgba(59, 130, 246, 0.5)'
+                    }} />
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
 
@@ -960,6 +1137,17 @@ export default function ApprenantDashboard() {
                       const completed = program.completedLessons || 0;
                       const total = program.totalLessons || 0;
 
+                      // 🔍 DEBUG: Log les valeurs au moment du render
+                      console.log('🔍 [RENDER] Affichage programme:', program.name);
+                      console.log('🔍 [RENDER] program.readingProgress:', program.readingProgress);
+                      console.log('🔍 [RENDER] program.progressPercentage:', program.progressPercentage);
+                      console.log('🔍 [RENDER] program.completedLessons:', program.completedLessons);
+                      console.log('🔍 [RENDER] program.totalLessons:', program.totalLessons);
+                      console.log('🔍 [RENDER] Variables calculées:');
+                      console.log('🔍 [RENDER]   - progress:', progress);
+                      console.log('🔍 [RENDER]   - completed:', completed);
+                      console.log('🔍 [RENDER]   - total:', total);
+
                       // Terminé (100%)
                       if (progress >= 100) {
                         return (
@@ -1037,13 +1225,19 @@ export default function ApprenantDashboard() {
                     overflow: 'hidden',
                     marginBottom: '12px'
                   }}>
-                    <div style={{
-                      width: `${program.readingProgress || 0}%`,
-                      height: '100%',
-                      background: (program.readingProgress || 0) === 100 ? '#10b981' : '#3b82f6',
-                      borderRadius: '999px',
-                      transition: 'width 0.3s'
-                    }} />
+                    {(() => {
+                      const progressValue = program.readingProgress || 0;
+                      console.log('🔍 [RENDER-BAR] Barre de progression pour', program.name, ':', progressValue, '%');
+                      return (
+                        <div style={{
+                          width: `${progressValue}%`,
+                          height: '100%',
+                          background: progressValue === 100 ? '#10b981' : '#3b82f6',
+                          borderRadius: '999px',
+                          transition: 'width 0.3s'
+                        }} />
+                      );
+                    })()}
                   </div>
 
                   {/* Texte de progression */}
@@ -1054,16 +1248,26 @@ export default function ApprenantDashboard() {
                     fontSize: '14px',
                     marginBottom: '16px'
                   }}>
-                    <span style={{ 
-                      fontWeight: '700', 
-                      color: (program.readingProgress || 0) === 100 ? '#10b981' : '#3b82f6'
-                    }}>
-                      {program.readingProgress || 0}%
-                    </span>
-                    <span style={{ color: '#64748b' }}>•</span>
-                    <span style={{ color: '#64748b' }}>
-                      {program.completedLessons || 0}/{program.totalLessons || 0} leçons
-                    </span>
+                    {(() => {
+                      const progressValue = program.readingProgress || 0;
+                      const completedValue = program.completedLessons || 0;
+                      const totalValue = program.totalLessons || 0;
+                      console.log('🔍 [RENDER-TEXT] Texte progression pour', program.name, ':', progressValue, '% -', completedValue, '/', totalValue, 'leçons');
+                      return (
+                        <>
+                          <span style={{ 
+                            fontWeight: '700', 
+                            color: progressValue === 100 ? '#10b981' : '#3b82f6'
+                          }}>
+                            {progressValue}%
+                          </span>
+                          <span style={{ color: '#64748b' }}>•</span>
+                          <span style={{ color: '#64748b' }}>
+                            {completedValue}/{totalValue} leçons
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* Bouton */}

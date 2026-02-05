@@ -29,11 +29,12 @@ import SuperAdminSettings from "./pages/superadmin/SuperAdminSettings";
 // Pages Admin
 import Dashboard from "./pages/Dashboard";
 import AdminPrograms from "./pages/AdminPrograms";
+import AdminUsers from "./pages/AdminUsers";
+import AdminUserDetail from "./pages/AdminUserDetail";
 import AdminProgramDetail from "./pages/AdminProgramDetail";
 // import AuditPage from "./pages/admin/AuditPage"; // SUPPRIMÉ - Page de migration obsolète
-import CreateTestExercises from "./pages/admin/CreateTestExercises";
-// import AdminUsers from "./pages/AdminUsers"; // SUPPRIMÉ - Page legacy de test
-import EmployeeDetailPage from "./pages/admin/EmployeeDetailPage";
+// import CreateTestExercises from "./pages/admin/CreateTestExercises"; // SUPPRIMÉ - Page de test obsolète
+// import EmployeeDetailPage from "./pages/admin/EmployeeDetailPage"; // SUPPRIMÉ - Ancien Firebase
 
 // ✅ Nouvelle page Teachizy-like
 import LessonEditorPage from "./pages/LessonEditorPage";
@@ -187,15 +188,24 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
-          {/* Route /admin/audit supprimée - Page de migration obsolète */}
           <Route
-            path="/admin/create-test-exercises"
+            path="/admin/users"
             element={
               <ProtectedRoute>
-                <CreateTestExercises />
+                <AdminUsers />
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/admin/users/:userId"
+            element={
+              <ProtectedRoute>
+                <AdminUserDetail />
+              </ProtectedRoute>
+            }
+          />
+          {/* Route /admin/audit supprimée - Page de migration obsolète */}
+          {/* Route /admin/create-test-exercises supprimée - Page de test obsolète */}
           <Route
             path="/admin/programs/:programId"
             element={
@@ -235,15 +245,8 @@ function AppContent() {
             }
           />
 
-          {/* Route /admin/users supprimée - Page legacy de test */}
-          <Route
-            path="/admin/employees/:employeeId"
-            element={
-              <ProtectedRoute>
-                <EmployeeDetailPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Route /admin/users ancienne supprimée - Remplacée par nouvelle AdminUsers */}
+          {/* Route /admin/employees/:employeeId supprimée - Ancien Firebase (EmployeeDetailPage) */}
 
           {/* Routes Apprenant - V2 */}
           <Route path="/apprenant" element={<ApprenantLayout />}>

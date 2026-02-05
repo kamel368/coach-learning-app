@@ -1,10 +1,13 @@
 // src/components/Navbar.jsx
 import { useContext } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { AuthContext } from "../context/AuthContext";
+// import { AuthContext } from "../context/AuthContext"; // ❌ Firebase - Obsolète
+import { useSupabaseAuth } from "../hooks/useSupabaseAuth";
 
 export default function Navbar() {
-  const { user, userRole, signOut: handleSignOut } = useContext(AuthContext);
+  // const { user, userRole, signOut: handleSignOut } = useContext(AuthContext); // ❌ Firebase
+  const { user, userData, signOut: handleSignOut } = useSupabaseAuth();
+  const userRole = userData?.role;
   const navigate = useNavigate();
   const location = useLocation();
 

@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+// import { AuthContext } from '../context/AuthContext'; // ❌ Firebase - Obsolète
 import { useContext } from 'react';
+import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { 
   LayoutDashboard, 
   Users, 
@@ -17,7 +18,9 @@ export const SIDEBAR_WIDTH_COLLAPSED = 60;
 export default function Sidebar({ isOpen, setIsOpen }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout, user, isSuperAdmin } = useContext(AuthContext);
+  // const { logout, user, isSuperAdmin } = useContext(AuthContext); // ❌ Firebase
+  const { signOut: logout, user, userData } = useSupabaseAuth();
+  const isSuperAdmin = userData?.role === 'super_admin';
 
 const handleLogout = async () => {
   console.log('🚪 Logout clicked!');

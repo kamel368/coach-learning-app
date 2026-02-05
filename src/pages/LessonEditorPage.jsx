@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Eye, Edit3, Save, Undo2, Redo2, X } from 'lucide-react';
 import LessonBuilder from '../components/lesson-builder/LessonBuilder';
-import { useAuth } from '../context/AuthContext';
+// import { useAuth } from '../context/AuthContext'; // ❌ Firebase - Obsolète
+import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 
 export default function LessonEditorPage() {
   const { programId, chapterId, lessonId } = useParams();
   const navigate = useNavigate();
-  const { organizationId } = useAuth();
+  // const { organizationId } = useAuth(); // ❌ Firebase - Obsolète
+  const { userData } = useSupabaseAuth();
+  const organizationId = userData?.organization_id;
   
   const [lessonData, setLessonData] = useState(null);
   const [showQuitModal, setShowQuitModal] = useState(false);
