@@ -23,9 +23,11 @@ import {
   ListTree,
 } from "lucide-react";
 // import { useAuth } from "../context/AuthContext"; // ❌ Firebase - Obsolète
+import { supabase } from '../lib/supabase';
 import { getPrograms as getSupabasePrograms, createProgram as createSupabaseProgram } from '../services/supabase/programs';
-import { getCategories as getSupabaseCategories } from '../services/supabase/categories';
+import { getCategories as getSupabaseCategories, createCategory } from '../services/supabase/categories';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
+import { useToast } from '../contexts/ToastContext';
 
 // Labels de statut (temporaire - sera remplacé par badges Eye/EyeOff)
 const statusLabels = {
@@ -40,6 +42,7 @@ export default function AdminPrograms() {
 
   // États Supabase
   const { organizationId: supabaseOrgId } = useSupabaseAuth();
+  const { showSuccess, addToast } = useToast();
   const organizationId = supabaseOrgId; // ✅ Alias pour compatibilité code Firebase
   const useSupabase = true; // ✅ Toujours Supabase maintenant
 
@@ -268,41 +271,65 @@ export default function AdminPrograms() {
   
   // Créer une nouvelle catégorie
   const handleCreateCategory = async () => {
-    if (!newCategoryName.trim()) return;
+    console.log('[AdminPrograms] 🔍 Starting category creation...');
+    console.log('[AdminPrograms] 🔍 newCategoryName:', newCategoryName);
+    console.log('[AdminPrograms] 🔍 organizationId:', organizationId);
+    
+    if (!newCategoryName?.trim()) {
+      console.error('[AdminPrograms] ❌ Category name is empty');
+      setFormError('Le nom de la catégorie est requis');
+      return;
+    }
+
+    if (!organizationId) {
+      console.error('[AdminPrograms] ❌ organizationId is missing');
+      setFormError('Erreur : organisation non trouvée');
+      return;
+    }
     
     setIsCreatingCategory(true);
     
     try {
-      const categoryRef = organizationId
-        ? collection(db, 'organizations', organizationId, 'categories')
-        : collection(db, 'categories');
-        
-      const docRef = await addDoc(categoryRef, {
-        label: newCategoryName.trim(),
-        organizationId,
-        createdAt: Timestamp.now(),
-        createdBy: user?.uid
-      });
+      console.log('[AdminPrograms] 📝 Creating category:', newCategoryName);
       
-      // Ajouter la nouvelle catégorie à la liste
-      const newCategory = {
-        id: docRef.id,
-        label: newCategoryName.trim()
+      const categoryData = {
+        name: newCategoryName.trim(),
+        organization_id: organizationId,
+        description: ''
       };
-      setCategories([...categories, newCategory]);
+
+      console.log('[AdminPrograms] 📤 Sending data to Supabase:', categoryData);
+
+      // Appel Supabase
+      const { data: newCategory, error } = await createCategory(categoryData);
+      
+      if (error) {
+        console.error('[AdminPrograms] ❌ Error creating category:', error);
+        throw error;
+      }
+      
+      console.log('[AdminPrograms] ✅ Category created:', newCategory);
+      
+      // Ajouter la nouvelle catégorie à la liste locale (avec alias pour compatibilité)
+      const categoryWithAlias = {
+        ...newCategory,
+        label: newCategory.name // Alias pour compatibilité avec l'affichage
+      };
+      setCategories([...categories, categoryWithAlias]);
       
       // Sélectionner automatiquement la nouvelle catégorie
-      setCategoryId(docRef.id);
+      setCategoryId(newCategory.id);
       
       // Fermer la modal
       setShowCategoryModal(false);
       setNewCategoryName('');
       
-      console.log('✅ Catégorie créée avec succès:', docRef.id);
+      console.log('[AdminPrograms] ✅ Catégorie créée avec succès:', newCategory.id);
       
     } catch (error) {
-      console.error('❌ Erreur création catégorie:', error);
-      setFormError("Erreur lors de la création de la catégorie.");
+      console.error('[AdminPrograms] ❌ Full error:', error);
+      console.error('[AdminPrograms] ❌ Error message:', error.message);
+      setFormError(`Erreur lors de la création de la catégorie: ${error.message || 'Erreur inconnue'}`);
     } finally {
       setIsCreatingCategory(false);
     }
@@ -436,23 +463,83 @@ export default function AdminPrograms() {
   // Suppression
   const handleDelete = async (program, e) => {
     e.stopPropagation();
-    const ok = window.confirm(
-      `Supprimer le programme "${program.name}" ? Cette action est définitive.`
-    );
-    if (!ok) return;
+    
+    // Confirmation avant suppression
+    if (!window.confirm(`Supprimer le programme "${program.name}" ? Tous les chapitres, leçons et exercices seront également supprimés. Cette action est irréversible.`)) {
+      return;
+    }
 
     try {
-      // Supprimer depuis l'organisation de l'utilisateur
-      const programDocRef = organizationId
-        ? doc(db, "organizations", organizationId, "programs", program.id)
-        : doc(db, "programs", program.id);
+      console.log('[AdminPrograms] 🗑️ Deleting program and related data:', program.id);
+      
+      // 1. Récupérer tous les chapitres du programme
+      const { data: chapters } = await supabase
+        .from('chapters')
+        .select('id')
+        .eq('program_id', program.id);
+      
+      if (chapters && chapters.length > 0) {
+        const chapterIds = chapters.map(c => c.id);
         
-      await deleteDoc(programDocRef);
+        // 2. Récupérer toutes les leçons des chapitres
+        const { data: lessons } = await supabase
+          .from('lessons')
+          .select('id')
+          .in('chapter_id', chapterIds);
+        
+        if (lessons && lessons.length > 0) {
+          const lessonIds = lessons.map(l => l.id);
+          
+          // 3. Supprimer les exercices des leçons
+          await supabase
+            .from('exercises')
+            .delete()
+            .in('lesson_id', lessonIds);
+          
+          console.log('[AdminPrograms] ✅ Deleted exercises');
+        }
+        
+        // 4. Supprimer les leçons des chapitres
+        await supabase
+          .from('lessons')
+          .delete()
+          .in('chapter_id', chapterIds);
+        
+        console.log('[AdminPrograms] ✅ Deleted lessons');
+        
+        // 5. Supprimer les chapitres
+        await supabase
+          .from('chapters')
+          .delete()
+          .eq('program_id', program.id);
+        
+        console.log('[AdminPrograms] ✅ Deleted chapters');
+      }
+      
+      // 6. Supprimer le programme
+      const { error } = await supabase
+        .from('programs')
+        .delete()
+        .eq('id', program.id);
+      
+      if (error) {
+        console.error('[AdminPrograms] ❌ Error deleting program:', error);
+        throw error;
+      }
+      
+      console.log('[AdminPrograms] ✅ Program deleted successfully');
+      
+      // Mettre à jour l'état local
       setPrograms((prev) => prev.filter((p) => p.id !== program.id));
-      console.log('✅ Programme supprimé:', program.id);
-    } catch (err) {
-      console.error(err);
-      alert("Erreur lors de la suppression du programme.");
+      
+      showSuccess('Programme et contenus associés supprimés avec succès');
+    } catch (error) {
+      console.error('❌ Erreur suppression programme:', error);
+      addToast({
+        type: 'error',
+        message: `Erreur : ${error.message || 'Impossible de supprimer le programme'}`,
+        duration: 4000
+      });
     }
   };
 
@@ -461,14 +548,20 @@ export default function AdminPrograms() {
     const newHidden = !program.hidden;
     
     try {
-      const programDocRef = organizationId
-        ? doc(db, "organizations", organizationId, "programs", program.id)
-        : doc(db, "programs", program.id);
-        
-      await updateDoc(programDocRef, {
-        hidden: newHidden,
-        updatedAt: Timestamp.now()
-      });
+      console.log(`[AdminPrograms] 👁️ Toggling visibility for program: ${program.id}, new hidden: ${newHidden}`);
+      
+      const { error } = await supabase
+        .from('programs')
+        .update({ 
+          hidden: newHidden,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', program.id);
+      
+      if (error) {
+        console.error('[AdminPrograms] ❌ Error updating visibility:', error);
+        throw error;
+      }
       
       setPrograms((prev) =>
         prev.map((p) =>
@@ -477,9 +570,14 @@ export default function AdminPrograms() {
       );
       
       console.log(`✅ Programme ${newHidden ? 'masqué' : 'affiché'}`);
-    } catch (err) {
-      console.error(err);
-      alert("Erreur lors de la mise à jour de la visibilité.");
+      showSuccess(`Programme ${newHidden ? 'masqué' : 'affiché'} avec succès`);
+    } catch (error) {
+      console.error('❌ Erreur toggle visibility:', error);
+      addToast({
+        type: 'error',
+        message: `Erreur : ${error.message || 'Impossible de modifier la visibilité'}`,
+        duration: 4000
+      });
     }
   };
 
@@ -1931,33 +2029,6 @@ export default function AdminPrograms() {
             <Plus size={18} />
             Ajouter un programme
           </button>
-        </div>
-
-        {/* Badge Supabase */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '12px 16px',
-          background: '#e7f3ff',
-          borderRadius: 8,
-          marginTop: 20,
-          marginBottom: 20,
-          border: '2px solid #3b82f6'
-        }}>
-          <div style={{
-            fontSize: 24,
-          }}>
-            🔷
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
-              Source de données : Supabase (PostgreSQL)
-            </div>
-            <div style={{ fontSize: 12, color: '#666' }}>
-              Organisation: {supabaseOrgId || 'Non connecté'}
-            </div>
-          </div>
         </div>
 
         {error && <div className="error-message">{error}</div>}

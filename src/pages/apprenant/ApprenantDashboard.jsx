@@ -575,55 +575,6 @@ export default function ApprenantDashboard() {
       {/* Bandeau Mode Voir comme */}
       <ViewAsBanner />
       
-      {/* Toggle Firebase/Supabase */}
-      <div style={{
-        maxWidth: '1200px',
-        margin: '0 auto',
-        padding: '0 ' + apprenantTheme.spacing.md,
-        paddingTop: apprenantTheme.spacing.md
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '12px 16px',
-          background: useSupabase ? '#e7f3ff' : '#fff5e6',
-          borderRadius: 8,
-          marginBottom: 20,
-          border: `2px solid ${useSupabase ? '#3b82f6' : '#f59e0b'}`
-        }}>
-          <div style={{ fontSize: 24 }}>
-            {useSupabase ? '🔷' : '🔥'}
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
-              Source de données : {useSupabase ? 'Supabase (PostgreSQL)' : 'Firebase (Firestore)'}
-            </div>
-            <div style={{ fontSize: 12, color: '#666' }}>
-              {useSupabase 
-                ? `Organisation: ${supabaseOrgId || 'Non connecté'}` 
-                : `Organisation: ${organizationId || 'Chargement...'}`
-              }
-            </div>
-          </div>
-          <button
-            onClick={() => setUseSupabase(!useSupabase)}
-            style={{
-              padding: '8px 16px',
-              background: useSupabase ? '#3b82f6' : '#f59e0b',
-              color: 'white',
-              border: 'none',
-              borderRadius: 6,
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 14
-            }}
-          >
-            Basculer vers {useSupabase ? 'Firebase' : 'Supabase'}
-          </button>
-        </div>
-      </div>
-      
       <div style={{
         maxWidth: '1200px',
         margin: '0 auto',

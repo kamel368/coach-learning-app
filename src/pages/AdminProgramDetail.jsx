@@ -6,11 +6,13 @@ import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 // LessonsList supprimé - drag & drop géré inline dans un seul DragDropContext
 // import { useAuth } from "../context/AuthContext"; // ❌ Firebase - Obsolète
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
+import { useToast } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
 import { getPrograms } from '../services/supabase/programs';
 import { getChaptersByProgram, createChapter, updateChapter, deleteChapter, reorderChapters } from '../services/supabase/chapters';
 import { getLessonsByChapter, createLesson, deleteLesson, reorderLessons, getLesson } from '../services/supabase/lessons';
 import { createExercise, deleteExercise } from '../services/supabase/exercises';
+import { createCategory, getCategories } from '../services/supabase/categories';
 import ChapterModal from '../components/ChapterModal';
 
 export default function AdminProgramDetail() {
@@ -35,6 +37,7 @@ export default function AdminProgramDetail() {
 
   // États Supabase
   const { user: supabaseUser, organizationId: supabaseOrgId } = useSupabaseAuth();
+  const { showSuccess, addToast } = useToast();
   const useSupabase = true; // ✅ Toujours Supabase maintenant
   const organizationId = supabaseOrgId; // ✅ Alias pour compatibilité
   const user = supabaseUser; // ✅ Alias pour compatibilité
@@ -85,6 +88,17 @@ export default function AdminProgramDetail() {
       }
 
       setProgram(foundProgram);
+
+      // Charger les catégories de l'organisation
+      const { data: categoriesData, error: categoriesError } = await getCategories(supabaseOrgId);
+      
+      if (categoriesError) {
+        console.error('Erreur chargement catégories:', categoriesError);
+        setCategories([]);
+      } else {
+        setCategories(categoriesData || []);
+        console.log('✅ Catégories chargées:', categoriesData?.length || 0);
+      }
 
       // Charger les chapitres
       const { data: chaptersData, error: chaptersError } = await getChaptersByProgram(programId);
@@ -559,71 +573,131 @@ export default function AdminProgramDetail() {
 
   const handleCategoryChange = async (e) => {
     if (!program) return;
-    const newCategoryId = e.target.value || null;
+    const newCategoryId = e.target.value || null; // null si "Sans catégorie"
+    
+    console.log('[AdminProgramDetail] 🏷️ Changing category...');
+    console.log('[AdminProgramDetail] 📊 Program ID:', programId);
+    console.log('[AdminProgramDetail] 📊 New category ID:', newCategoryId);
+    console.log('[AdminProgramDetail] 🔍 Current program:', program);
     
     try {
-      const ref = organizationId
-        ? doc(db, "organizations", organizationId, "programs", program.id)
-        : doc(db, "programs", program.id);
+      const { data, error } = await supabase
+        .from('programs')
+        .update({ 
+          category_id: newCategoryId,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', programId)
+        .select()
+        .single();
       
-      await updateDoc(ref, {
-        categoryId: newCategoryId,
-        updatedAt: Timestamp.now(),
+      if (error) {
+        console.error('[AdminProgramDetail] ❌ Error:', error);
+        throw error;
+      }
+      
+      console.log('[AdminProgramDetail] ✅ Category updated:', data);
+      
+      // Mettre à jour l'état local
+      setProgram((prev) => ({
+        ...prev,
+        category_id: newCategoryId
+      }));
+      
+      showSuccess('Catégorie mise à jour avec succès');
+    } catch (error) {
+      console.error('❌ Erreur changement catégorie:', error);
+      addToast({
+        type: 'error',
+        message: `Erreur : ${error.message || 'Impossible de changer la catégorie'}`,
+        duration: 4000
       });
-      
-      setProgram((prev) => (prev ? { ...prev, categoryId: newCategoryId } : prev));
-      console.log('✅ Catégorie mise à jour:', newCategoryId || 'Aucune');
-    } catch (err) {
-      console.error(err);
-      alert("Erreur lors du changement de catégorie.");
     }
   };
 
   const handleCreateCategory = async () => {
-    if (!newCategoryName.trim()) return;
+    console.log('🔍 [Debug] Starting category creation...');
+    console.log('🔍 [Debug] newCategoryName:', newCategoryName);
+    console.log('🔍 [Debug] organizationId:', organizationId);
+    
+    if (!newCategoryName?.trim()) {
+      console.error('❌ [Debug] Category name is empty');
+      addToast({
+        type: 'error',
+        message: 'Le nom de la catégorie est requis',
+        duration: 4000
+      });
+      return;
+    }
+
+    if (!organizationId) {
+      console.error('❌ [Debug] organizationId is missing');
+      addToast({
+        type: 'error',
+        message: 'Erreur : organisation non trouvée',
+        duration: 4000
+      });
+      return;
+    }
     
     setIsCreatingCategory(true);
     
     try {
-      const categoryRef = organizationId
-        ? collection(db, 'organizations', organizationId, 'categories')
-        : collection(db, 'categories');
-        
-      const docRef = await addDoc(categoryRef, {
-        label: newCategoryName.trim(),
-        organizationId,
-        createdAt: Timestamp.now(),
-        createdBy: user?.uid
-      });
-      
-      // Ajouter la nouvelle catégorie à la liste
-      const newCategory = {
-        id: docRef.id,
-        label: newCategoryName.trim()
+      // Créer la catégorie dans Supabase
+      const categoryData = {
+        name: newCategoryName.trim(),
+        organization_id: organizationId,
+        description: ''
       };
+
+      console.log('📤 [Debug] Sending data to Supabase:', categoryData);
+      
+      const { data: newCategory, error: createError } = await createCategory(categoryData);
+      
+      if (createError) {
+        console.error('❌ [Debug] Supabase error:', createError);
+        throw createError;
+      }
+
+      console.log('✅ [Debug] Category created successfully:', newCategory);
+      
+      // Ajouter la nouvelle catégorie à la liste locale
       setCategories([...categories, newCategory]);
       
-      // Sélectionner automatiquement la nouvelle catégorie
-      const ref = organizationId
-        ? doc(db, "organizations", organizationId, "programs", program.id)
-        : doc(db, "programs", program.id);
+      // Assigner automatiquement la nouvelle catégorie au programme
+      const { error: updateError } = await supabase
+        .from('programs')
+        .update({ 
+          category_id: newCategory.id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', program.id);
       
-      await updateDoc(ref, {
-        categoryId: docRef.id,
-        updatedAt: Timestamp.now(),
-      });
-      
-      setProgram((prev) => (prev ? { ...prev, categoryId: docRef.id } : prev));
+      if (updateError) {
+        console.error('❌ Erreur mise à jour programme:', updateError);
+      } else {
+        setProgram((prev) => (prev ? { ...prev, category_id: newCategory.id } : prev));
+        console.log('✅ Catégorie assignée au programme');
+      }
       
       // Fermer la modal
       setShowCategoryModal(false);
       setNewCategoryName('');
       
-      console.log('✅ Catégorie créée et assignée:', docRef.id);
+      console.log('✅ Catégorie créée et assignée:', newCategory.id);
+      showSuccess('Catégorie créée avec succès');
       
     } catch (error) {
-      console.error('❌ Erreur création catégorie:', error);
-      alert("Erreur lors de la création de la catégorie.");
+      console.error('❌ [Debug] Full error object:', error);
+      console.error('❌ [Debug] Error message:', error.message);
+      console.error('❌ [Debug] Error details:', error.details);
+      console.error('❌ [Debug] Error hint:', error.hint);
+      
+      addToast({
+        type: 'error',
+        message: `Erreur : ${error.message || 'Impossible de créer la catégorie'}`,
+        duration: 4000
+      });
     } finally {
       setIsCreatingCategory(false);
     }
@@ -1057,7 +1131,7 @@ export default function AdminProgramDetail() {
             </div>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
               <select
-                value={program.categoryId || ""}
+                value={program.category_id || ""}
                 onChange={handleCategoryChange}
                 style={{
                   padding: "6px 8px",
@@ -1070,7 +1144,7 @@ export default function AdminProgramDetail() {
                 <option value="">Sans catégorie</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.label}
+                    {cat.name}
                   </option>
                 ))}
               </select>

@@ -54,40 +54,6 @@ export default function ApprenantLessonViewer() {
     }
   };
 
-  const handleMarkComplete = async () => {
-    if (!user || !lessonId) return;
-
-    try {
-      setMarkingComplete(true);
-      
-      const { error } = await markLessonAsCompleted(lessonId, user.id);
-      
-      if (error) {
-        console.error('Erreur marquage complétion:', error);
-        alert('Erreur lors du marquage de la leçon comme complétée');
-      } else {
-        console.log('✅ Leçon marquée comme complétée');
-        // TODO: Ajouter toast de succès si besoin
-        
-        // Naviguer vers la prochaine leçon ou retour au chapitre
-        const currentIndex = allLessons.findIndex(l => l.id === lessonId);
-        const nextLesson = allLessons[currentIndex + 1];
-        
-        if (nextLesson) {
-          navigate(`/apprenant/programs/${programId}/chapters/${chapterId}/lessons/${nextLesson.id}`);
-        } else {
-          // Dernière leçon, retour au chapitre
-          navigate(`/apprenant/programs/${programId}/chapters/${chapterId}`);
-        }
-      }
-      
-      setMarkingComplete(false);
-    } catch (error) {
-      console.error('Exception:', error);
-      setMarkingComplete(false);
-    }
-  };
-
   const handlePrevious = () => {
     const currentIndex = allLessons.findIndex(l => l.id === lessonId);
     const prevLesson = allLessons[currentIndex - 1];
@@ -97,12 +63,40 @@ export default function ApprenantLessonViewer() {
     }
   };
 
-  const handleNext = () => {
-    const currentIndex = allLessons.findIndex(l => l.id === lessonId);
-    const nextLesson = allLessons[currentIndex + 1];
-    
-    if (nextLesson) {
-      navigate(`/apprenant/programs/${programId}/chapters/${chapterId}/lessons/${nextLesson.id}`);
+  const handleNext = async () => {
+    if (!user || !lessonId) return;
+
+    try {
+      // Marquer automatiquement la leçon actuelle comme complétée
+      setMarkingComplete(true);
+      await markLessonAsCompleted(lessonId, user.id);
+      console.log('✅ Leçon marquée comme complétée lors de la navigation');
+      
+      // Naviguer vers la leçon suivante ou retour au chapitre
+      const currentIndex = allLessons.findIndex(l => l.id === lessonId);
+      const nextLesson = allLessons[currentIndex + 1];
+      
+      if (nextLesson) {
+        navigate(`/apprenant/programs/${programId}/chapters/${chapterId}/lessons/${nextLesson.id}`);
+      } else {
+        // Dernière leçon, retour au chapitre
+        navigate(`/apprenant/programs/${programId}/chapters/${chapterId}`);
+      }
+      
+      setMarkingComplete(false);
+    } catch (error) {
+      console.error('❌ Erreur lors de la complétion:', error);
+      setMarkingComplete(false);
+      
+      // Naviguer quand même vers la leçon suivante
+      const currentIndex = allLessons.findIndex(l => l.id === lessonId);
+      const nextLesson = allLessons[currentIndex + 1];
+      
+      if (nextLesson) {
+        navigate(`/apprenant/programs/${programId}/chapters/${chapterId}/lessons/${nextLesson.id}`);
+      } else {
+        navigate(`/apprenant/programs/${programId}/chapters/${chapterId}`);
+      }
     }
   };
 
@@ -275,61 +269,6 @@ export default function ApprenantLessonViewer() {
           <LessonContentRenderer editorData={lesson.editor_data} />
         </div>
 
-        {/* Bouton Marquer comme complétée */}
-        <div style={{
-          background: 'white',
-          borderRadius: 16,
-          padding: 32,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-          marginBottom: 32,
-          textAlign: 'center'
-        }}>
-          <button
-            onClick={handleMarkComplete}
-            disabled={markingComplete}
-            style={{
-              padding: '16px 48px',
-              background: markingComplete 
-                ? '#ccc' 
-                : 'linear-gradient(135deg, #4CAF50, #81C784)',
-              color: 'white',
-              border: 'none',
-              borderRadius: 12,
-              cursor: markingComplete ? 'not-allowed' : 'pointer',
-              fontWeight: 600,
-              fontSize: 16,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 12,
-              transition: 'all 0.2s ease'
-            }}
-            onMouseEnter={(e) => {
-              if (!markingComplete) {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 8px 16px rgba(76, 175, 80, 0.3)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = 'none';
-            }}
-          >
-            <CheckCircle size={20} />
-            {markingComplete ? 'Enregistrement...' : 'Marquer comme complétée'}
-          </button>
-
-          <div style={{
-            marginTop: 16,
-            fontSize: 14,
-            color: '#666'
-          }}>
-            {hasNext() 
-              ? 'Vous serez redirigé vers la prochaine leçon'
-              : 'Vous serez redirigé vers le chapitre'
-            }
-          </div>
-        </div>
-
         {/* Navigation */}
         <div style={{
           display: 'flex',
@@ -362,25 +301,52 @@ export default function ApprenantLessonViewer() {
 
           <button
             onClick={handleNext}
-            disabled={!hasNext()}
+            disabled={markingComplete}
             style={{
               flex: 1,
               padding: '16px 24px',
-              background: hasNext() ? 'white' : '#f5f7fa',
-              border: hasNext() ? '2px solid #e0e0e0' : '2px solid transparent',
+              background: markingComplete 
+                ? '#ccc' 
+                : 'linear-gradient(135deg, #3b82f6, #60a5fa)',
+              color: 'white',
+              border: 'none',
               borderRadius: 12,
-              cursor: hasNext() ? 'pointer' : 'not-allowed',
+              cursor: markingComplete ? 'not-allowed' : 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 8,
               fontSize: 15,
               fontWeight: 600,
-              color: hasNext() ? '#333' : '#999'
+              transition: 'all 0.2s ease',
+              boxShadow: markingComplete ? 'none' : '0 4px 12px rgba(59, 130, 246, 0.3)'
+            }}
+            onMouseEnter={(e) => {
+              if (!markingComplete) {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 8px 16px rgba(59, 130, 246, 0.4)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!markingComplete) {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.3)';
+              }
             }}
           >
-            Leçon suivante
-            <ChevronRight size={20} />
+            {markingComplete ? (
+              <>⏳ Enregistrement...</>
+            ) : hasNext() ? (
+              <>
+                Leçon suivante
+                <ChevronRight size={20} />
+              </>
+            ) : (
+              <>
+                <CheckCircle size={20} />
+                Terminer et retourner au chapitre
+              </>
+            )}
           </button>
         </div>
       </div>

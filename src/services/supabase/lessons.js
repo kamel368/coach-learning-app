@@ -94,9 +94,6 @@ export const getLessonsWithProgress = async (chapterId, userId) => {
       console.error('[Supabase Lessons] ❌ Error fetching completions:', completionsError)
     }
 
-    console.log('[Supabase Lessons] 📊 Raw completions:', completionsData)
-    console.log('[Supabase Lessons] 📊 Lesson IDs:', lessonIds)
-
     // Mapper la progression aux leçons
     const lessonsWithProgress = lessons.map(lesson => {
       const completion = completionsData?.find(c => c.lesson_id === lesson.id)
@@ -111,11 +108,6 @@ export const getLessonsWithProgress = async (chapterId, userId) => {
     })
 
     console.log('[Supabase Lessons] ✅ Fetched', lessonsWithProgress.length, 'lessons with progress')
-    console.log('[Supabase Lessons] 📊 Lessons data:', lessonsWithProgress.map(l => ({
-      id: l.id,
-      title: l.title,
-      completion_percentage: l.completion_percentage
-    })))
     return { data: lessonsWithProgress, error: null }
   } catch (error) {
     console.error('[Supabase Lessons] ❌ Exception:', error)

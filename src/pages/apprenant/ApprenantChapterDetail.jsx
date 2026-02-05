@@ -77,8 +77,6 @@ export default function ApprenantChapterDetail() {
         return;
       }
 
-      console.log('[ApprenantChapterDetail] 📊 Lessons received:', lessonsData);
-      console.log('[ApprenantChapterDetail] 📊 First lesson data:', lessonsData?.[0]);
       setLessons(lessonsData || []);
       
       // 3. Calculer la progression du chapitre
@@ -343,7 +341,6 @@ export default function ApprenantChapterDetail() {
           }}>
             {lessons.map((lesson) => {
               const progress = lesson.completion_percentage || 0;
-              console.log('[Render] Lesson:', lesson.title, 'Progress:', progress, 'Full data:', lesson);
               
               return (
                 <div
